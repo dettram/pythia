@@ -470,6 +470,27 @@ export function passGates(decided: Decided): GateResult {
   ) {
     decided.metric = { ...decided.metric, choice: 'geo.magnitude' }
   }
+  // «Землетрясения в Минске и Варшаве за неделю» (F12; решение владельца
+  // 16.12): ближайшее землетрясение — только когда спрошена близость
+  // («ближе всего», «насколько близко», «эпицентр», «расстояние»). Без слов
+  // близости вопрос с городом — о землетрясениях в городе, а не о ближайшем:
+  // города не страны землетрясений — честное уточнение (как «сколько
+  // землетрясений было в Минске за неделю»), а не подмена ближайшим событием.
+  const proximityWord = decided.question.tokens.some(
+    (token) =>
+      token.word.startsWith('близ') ||
+      token.word.startsWith('ближ') ||
+      token.word.startsWith('эпицентр') ||
+      token.word.startsWith('расстоян'),
+  )
+  if (
+    decided.metric.choice === 'geo.nearest' &&
+    !proximityWord &&
+    (decided.entities.location ?? []).length > 0
+  ) {
+    decided.metric = { ...decided.metric, choice: 'geo.quakes' }
+    decided.strongTie = false
+  }
 
   // «Минимум пика тепла» — min по суточному максимуму; «минимум температуры»
   // — min по суточному минимуму (12 круг). О прошлом прогноз не отвечает:

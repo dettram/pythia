@@ -89,16 +89,29 @@ function applyCase(source: string, mutant: string): string {
 }
 
 /**
- * Две правки: перестановка соседних букв в корне и замена гласной на
- * согласную. Одна опечатка узнаётся решателем нечётко (уровень 2 — уточнение,
- * не ответ); две правки обязаны рвать и стем, и нечёткое совпадение.
+ * Две правки: перестановка соседних разных букв в корне и замена гласной на
+ * согласную. Соседние одинаковые буквы («Таллине»: «лл») не считаются
+ * правкой — перестановка выбирает пару, где буквы разные, иначе выходит одна
+ * правка, которую решатель вправе узнать. Одна опечатка узнаётся решателем
+ * нечётко (уровень 2 — уточнение, не ответ); две правки обязаны рвать и
+ * стем, и нечёткое совпадение.
  */
 function corrupt(word: string, rng: Rng): string {
   const chars = [...word]
   if (chars.length < 5) {
     return word
   }
-  const pos = 2 + Math.floor(rng() * Math.min(3, chars.length - 4))
+  const span = Math.min(3, chars.length - 4)
+  const start = 2 + Math.floor(rng() * span)
+  // Ищем пару соседних разных букв (хотя бы одну) в окне перестановки.
+  let pos: number = start
+  for (let shift = 0; shift < span; shift += 1) {
+    const candidate = start + shift
+    if (chars[candidate] !== chars[candidate + 1]) {
+      pos = candidate
+      break
+    }
+  }
   ;[chars[pos], chars[pos + 1]] = [chars[pos + 1]!, chars[pos]!]
   for (let i = pos + 2; i < chars.length; i += 1) {
     const letter = chars[i]!

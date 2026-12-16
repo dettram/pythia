@@ -609,6 +609,46 @@ export function decide(
       break
     }
   }
+  // Слот сравнительной пары валют: «что дороже — тенге или юань» — слово
+  // рядом с «или» при узнанной валюте. Незнакомая валюта пары не молчит и
+  // не выбрасывается (иное — ответ считался бы по одной валюте, «фальшивая
+  // тенге», наблюдение мутаций 16.12): честный отказ, как «курс тенге».
+  if (slotUnknown == null) {
+    const currencyPair =
+      entitiesFound.found.some((entity) => entity.kind === 'currency') &&
+      question.tokens.some((token) => token.word === 'или') &&
+      question.tokens.some((token) => isComparativeWord(token.word))
+    if (currencyPair) {
+      for (let index = 0; index < question.tokens.length; index += 1) {
+        const token = question.tokens[index]
+        if (token == null) {
+          continue
+        }
+        const nearOr =
+          question.tokens[index - 1]?.word === 'или' || question.tokens[index + 1]?.word === 'или'
+        if (!nearOr) {
+          continue
+        }
+        if (
+          consumed[token.index] ||
+          isStopWord(token.word) ||
+          isDomainWord(token.word) ||
+          GREETING_WORDS.has(token.word) ||
+          /^\d+$/.test(token.word) ||
+          isFillerWord(token.word) ||
+          entitiesFound.found.some((entity) => entity.index === token.index) ||
+          matchesKnownWord(token, KNOWN_WORDS) ||
+          isContextVerb(token.word) ||
+          isVerbMorph(morph, token.word) === true ||
+          (isVerbMorph(morph, token.word) == null && isVerbLike(token.word))
+        ) {
+          continue
+        }
+        slotUnknown = { words: [token.raw], p: 1, kind: 'currency' }
+        break
+      }
+    }
+  }
   // Долевой контекст без слота (девятый круг): «сколько процентов
   // электричества даёт нефть» — незнакомое слово при «даёт / занимает /
   // приходится / доля / процентов» — неизвестный вид топлива, отказ.

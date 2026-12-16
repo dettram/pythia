@@ -4,15 +4,12 @@
  *
  * Набор однодневный: «вчера» относительное, поэтому замер действителен только
  * в день, для которого посчитан эталон; просроченный набор не даёт сертификата.
+ * Замер идёт на замороженном снимке из набора (`pnpm femida:values:make`:
+ * путь, sha256 и дата сняты там) — ADR-018, решение владельца 16.12.
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { basename, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { getDb, getDataUntil } from '../../../db.js'
-import { answerFrame, setOracleStorage } from '../engine.js'
-import { decide } from '../decide/decide.js'
-import { passGates } from '../decide/gates.js'
-import { baseParams, loadFittedParams, mergeParams } from './fit.js'
 
 const repoRoot = fileURLToPath(new URL('../../../../../..', import.meta.url))
 const DAY_MS = 86_400_000
@@ -34,6 +31,7 @@ interface ValueSet {
   created: string
   day: string
   convention: string
+  snapshot?: { path: string; sha256: string; takenAt: string }
   cases: ValueCase[]
 }
 
@@ -66,6 +64,37 @@ async function main(): Promise<void> {
     process.exitCode = 1
     return
   }
+  if (set.snapshot == null || set.snapshot.path.length === 0) {
+    console.error(
+      '[femida:values] набор без замороженного снимка — пересоздайте: pnpm femida:values:make',
+    )
+    process.exitCode = 1
+    return
+  }
+  const snapshotPath = resolve(set.snapshot.path)
+  if (!existsSync(snapshotPath)) {
+    console.error(
+      `[femida:values] снимок не найден: ${snapshotPath} — пересоздайте набор: pnpm femida:values:make`,
+    )
+    process.exitCode = 1
+    return
+  }
+  const { fileSha256 } = await import('./snapshot.js')
+  const digest = await fileSha256(snapshotPath)
+  if (digest !== set.snapshot.sha256) {
+    console.error(
+      `[femida:values] снимок не совпадает с записанным sha256 (${digest.slice(0, 16)}… ≠ ${set.snapshot.sha256.slice(0, 16)}…) — пересоздайте набор`,
+    )
+    process.exitCode = 1
+    return
+  }
+  process.env.PYTHIA_DB_PATH = snapshotPath
+  const { getDb, getDataUntil } = await import('../../../db.js')
+  const { answerFrame, setOracleStorage } = await import('../engine.js')
+  const { decide } = await import('../decide/decide.js')
+  const { passGates } = await import('../decide/gates.js')
+  const { baseParams, loadFittedParams, mergeParams } = await import('./fit.js')
+
   setOracleStorage({ getDb, getDataUntil })
   const params = mergeParams(baseParams(), loadFittedParams()?.params ?? null)
 
@@ -160,10 +189,13 @@ async function main(): Promise<void> {
   const at = new Date().toISOString()
   const total = set.cases.length
   const rate = total === 0 ? 0 : wrong / total
+  const snapshotFile = basename(snapshotPath)
   const lines = [
     `# Значения — ${at.slice(0, 16).replace('T', ' ')}`,
     '',
     `**Набор:** ${total} вопросов за ${set.day} (создан ${set.created}); эталон — SQL из данных, не сверка рамок.`,
+    '',
+    `**Данные:** снимок \`${snapshotFile}\` · sha256 \`${set.snapshot.sha256.slice(0, 16)}…\` · снят ${set.snapshot.takenAt}; эталон и ответы — на одном снимке.`,
     '',
     `**Итог:** точных ${exact} (${((exact / total) * 100).toFixed(1)} %) · неверных ${wrong} (${(rate * 100).toFixed(1)} %) · молчание ${silent} (${((silent / total) * 100).toFixed(1)} %) · не разобрано ${unparsed}.`,
     '',
@@ -181,11 +213,34 @@ async function main(): Promise<void> {
   writeFileSync(resolve(repoRoot, 'reports/femida/values.md'), `${lines.join('\n')}\n`, 'utf8')
   writeFileSync(
     resolve(repoRoot, 'reports/femida/values.json'),
-    `${JSON.stringify({ at, day: set.day, total, exact, wrong, silent, unparsed, rows }, null, 2)}\n`,
+    `${JSON.stringify(
+      {
+        at,
+        day: set.day,
+        total,
+        exact,
+        wrong,
+        silent,
+        unparsed,
+        data: {
+          snapshot: {
+            file: snapshotFile,
+            sha256: set.snapshot.sha256,
+            takenAt: set.snapshot.takenAt,
+          },
+        },
+        rows,
+      },
+      null,
+      2,
+    )}\n`,
     'utf8',
   )
   console.log(
     `[femida:values] за ${set.day}: точных ${exact}/${total} (${((exact / total) * 100).toFixed(1)} %), неверных ${wrong}, молчание ${silent}, не разобрано ${unparsed}`,
+  )
+  console.log(
+    `[femida:values] данные: снимок ${snapshotFile} (sha256 ${set.snapshot.sha256.slice(0, 16)}…, снят ${set.snapshot.takenAt})`,
   )
   for (const row of rows) {
     if (row.verdict === 'wrong') {

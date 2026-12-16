@@ -727,7 +727,11 @@ const oracleCrossQuery = `
     chfQuote: fxRates(filter: { currency: "CHF", base: "EUR" }, order: DATE_DESC, limit: 1) {
       items { rate }
     }
-    weatherLast: weatherObservations(filter: { location: "minsk" }, order: OBSERVED_AT_DESC, limit: 1) {
+    weatherLast: weatherObservations(
+      filter: { location: "minsk", observedTo: $today }
+      order: OBSERVED_AT_DESC
+      limit: 1
+    ) {
       items { temperature }
     }
     carbonLast: carbonIntervals(filter: { actualGte: 0 }, order: INTERVAL_DESC, limit: 1) {
@@ -1021,7 +1025,7 @@ async function runOracleCrossCheck() {
       tol: 0.051,
     },
     {
-      name: 'weather.temperature last 7 дней [minsk] = последнее наблюдение домена',
+      name: 'weather.temperature last 7 дней [minsk] = последнее наблюдение домена (до конца дня UTC)',
       expect: refs.weatherLast.items[0].temperature,
       value: () =>
         oracleValue({

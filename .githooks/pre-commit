@@ -1,0 +1,38 @@
+#!/bin/sh
+# Быстрые проверки перед коммитом (подключение: git config core.hooksPath .githooks).
+# Пропустить разово: SKIP_HOOKS=1 git commit …
+
+if [ "$SKIP_HOOKS" = "1" ]; then
+  echo "pre-commit: пропущено (SKIP_HOOKS=1)"
+  exit 0
+fi
+
+# Машинная настройка Pythia: node/pnpm не в PATH по умолчанию — добавляем, если pnpm не найден.
+# В git-bash путь Windows должен быть переведён в POSIX (cygpath), иначе обёртка pnpm ломается.
+if ! command -v pnpm >/dev/null 2>&1; then
+  if command -v cygpath >/dev/null 2>&1; then
+    export PATH="$(cygpath -u "$LOCALAPPDATA")/Programs/node:$PATH"
+  else
+    export PATH="$LOCALAPPDATA/Programs/node:$PATH"
+  fi
+fi
+
+echo "pre-commit: форматирование (format:check)…"
+pnpm run format:check || {
+  echo "pre-commit: форматирование не прошло — приведи файлы «pnpm exec prettier --write <пути>» и повтори"
+  exit 1
+}
+
+echo "pre-commit: lint…"
+pnpm run lint || {
+  echo "pre-commit: lint нашёл проблемы — исправь и повтори коммит"
+  exit 1
+}
+
+echo "pre-commit: типы (typecheck)…"
+pnpm run typecheck || {
+  echo "pre-commit: typecheck нашёл ошибки типов — исправь и повтори коммит"
+  exit 1
+}
+
+echo "pre-commit: ок"

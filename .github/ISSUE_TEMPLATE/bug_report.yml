@@ -1,0 +1,57 @@
+name: Отчёт об ошибке
+description: Что-то работает не так — расскажите, что произошло.
+title: '[Bug] '
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: Спасибо за отчёт. Чем точнее заполнено, тем быстрее исправим.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: Что произошло
+      description: Ожидаемое и фактическое поведение.
+      placeholder: Ожидал … , получил …
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Как воспроизвести
+      placeholder: |
+        1. Открыть «Спросить»
+        2. Задать «…»
+        3. Увидеть …
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Область
+      options:
+        - Оракул («Спросить»)
+        - Коллектор и данные
+        - Шлюз и GraphQL
+        - Интерфейс
+        - Развёртывание и Docker
+        - CI и проверки
+        - Другое
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Логи и снимки
+      description: Текст из консоли браузера, ответ GraphQL, снимок экрана.
+  - type: input
+    id: version
+    attributes:
+      label: Версия или коммит
+      placeholder: main @ abc1234, тег v0.1.0
+  - type: textarea
+    id: environment
+    attributes:
+      label: Окружение
+      placeholder: Windows 11 · Node 24 · pnpm 12 · Docker 28
+    validations:
+      required: true

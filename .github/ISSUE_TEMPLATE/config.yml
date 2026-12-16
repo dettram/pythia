@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Вопросы и обсуждение
+    url: https://github.com/dettram/pythia/discussions
+    about: Как устроен проект, как добавить источник, что значит ответ оракула.
+  - name: Уязвимость
+    url: https://github.com/dettram/pythia/security/policy
+    about: О неполадке в безопасности — только приватным отчётом, не через issue.

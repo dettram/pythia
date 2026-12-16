@@ -1,0 +1,151 @@
+name: CI
+
+# Облачная проверка на будущее: репозитория на хостинге пока нет, файл готовят
+# к подключению. Шаги те же, что у «pnpm verify», плюс флот в фоне: собранный
+# сервер (шлюз :4000 и подграфы :4001–:4007) и предпросмотр клиента (:4173).
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    # Первый сбор на чистой базе идёт ~20+ минут (погодные паузы 6,1 с
+    # × города × чанки истории) — потолок джоба с запасом.
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      # Версия pnpm — из поля packageManager в package.json: действие читает
+      # её само, явный input рядом с полем даёт конфликт версий.
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Зависимости по lock-файлу
+        run: pnpm install --frozen-lockfile
+
+      # Сервер импортирует контракт из @pythia/femida: типы и рантайм живут
+      # в dist пакета — без сборки typecheck и тесты на чистой выкладке падают.
+      - name: Сборка пакета Femida
+        run: pnpm --filter @pythia/femida build
+
+      - name: Форматирование
+        run: pnpm run format:check
+
+      - name: Lint
+        run: pnpm run lint
+
+      - name: Типы
+        run: pnpm run typecheck
+
+      # Тесты движка отвечают на вопросах к данным: без сидера на чистой
+      # выкладке 22 теста читали бы пустую базу. Детерминированные строки
+      # с датами относительно «сейчас»; живой сбор ниже перезальёт окна.
+      - name: Сид данных для тестов
+        run: pnpm --filter @pythia/server exec tsx src/db-seed.ts
+
+      - name: Тесты
+        run: pnpm run test
+
+      - name: Сборка
+        run: pnpm run build
+
+      # Playwright в проект не ставится (зависимостей без разрешения нет). В облаке
+      # он ставится в отдельную папку — мимо node_modules проекта (npm внутри
+      # pnpm-структуры её ломает) — и подключается через SMOKE_PLAYWRIGHT_PATH.
+      - name: Playwright (chromium) для smoke интерфейса
+        run: |
+          npm install --prefix "$RUNNER_TEMP/playwright" playwright
+          "$RUNNER_TEMP/playwright/node_modules/.bin/playwright" install --with-deps chromium
+
+      - name: Флот в фоне (сервер из сборки, предпросмотр клиента)
+        run: |
+          node apps/server/dist/entries/core.js &
+          node apps/server/dist/entries/weather.js &
+          node apps/server/dist/entries/hn.js &
+          node apps/server/dist/entries/wiki.js &
+          node apps/server/dist/entries/geo.js &
+          node apps/server/dist/entries/energy.js &
+          node apps/server/dist/entries/finance.js &
+          node apps/server/dist/entries/gateway.js &
+          pnpm --filter @pythia/web exec vite preview --port 4173 --strictPort &
+
+      - name: Дождаться здоровья флота
+        run: |
+          for attempt in $(seq 1 90); do
+            if curl -fsS http://localhost:4000/health >/dev/null 2>&1 &&
+              curl -fsS http://localhost:4173/ >/dev/null 2>&1; then
+              echo "флот поднялся (попытка $attempt)"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "флот не поднялся за 3 минуты"
+          exit 1
+
+      # База чистая: коллектор на старте собирает все источники из открытых API.
+      # Smoke-проверки на пустой базе бессмысленны — ждём окончания первого сбора.
+      - name: Дождаться первого сбора
+        run: node scripts/wait-collection.mjs
+        env:
+          # 17 источников на старте: погода собирает историю с паузами 6,1 с —
+          # пятнадцати минут не хватает (первый прогон CI упёрся в 900 с).
+          WAIT_COLLECTION_TIMEOUT_SEC: '2400'
+
+      - name: Smoke API
+        run: pnpm run smoke:api
+
+      - name: Smoke интерфейса
+        run: pnpm run smoke:web
+        env:
+          PYTHIA_WEB_URL: http://localhost:4173/
+          SMOKE_BROWSER: chromium
+          SMOKE_PLAYWRIGHT_PATH: ${{ runner.temp }}/playwright/node_modules/playwright/index.mjs
+          # Без Playwright проверка не «пропускается», а проваливается.
+          SMOKE_WEB_REQUIRED: '1'
+
+      - name: Результаты smoke-проверок
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-results
+          path: |
+            scripts/smoke-result.json
+            scripts/smoke-api-result.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Образ из Dockerfile собирается и ядро из него отвечает на /health:
+  # docker compose развёртывает те же две стадии (runtime и web).
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Образ сервера (стадия runtime)
+        run: docker build --target runtime -t pythia-runtime:${{ github.sha }} .
+
+      - name: Образ клиента (стадия web)
+        run: docker build --target web -t pythia-web:${{ github.sha }} .
+
+      - name: Ядро из образа отвечает на /health
+        run: |
+          docker run -d --name pythia-core -p 14001:4001 -e PYTHIA_DB_PATH=/tmp/pythia.db pythia-runtime:${{ github.sha }}
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://localhost:14001/health; then
+              echo "ядро из образа отвечает (попытка $attempt)"
+              docker rm -f pythia-core >/dev/null
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "ядро из образа не ответило за минуту"
+          docker logs pythia-core
+          docker rm -f pythia-core >/dev/null
+          exit 1

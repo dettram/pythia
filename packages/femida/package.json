@@ -1,0 +1,26 @@
+{
+  "name": "@pythia/femida",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Femida — детерминированный движок вопрос-ответ: контракт рамки, формат чисел и дат, расчёт периодов",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "typescript": "~5.9.3"
+  },
+  "dependencies": {
+    "better-sqlite3": "^13.2.0"
+  }
+}

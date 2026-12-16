@@ -1,0 +1,38 @@
+name: Предложение
+description: Идея для новой возможности, источника или показателя.
+title: '[Idea] '
+labels: ['enhancement']
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Какая задача
+      description: Что хочется узнать или сделать и почему этого сейчас не хватает.
+      placeholder: Хочу спрашивать «…», но оракул такого не умеет.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Предложение
+      description: Как это могло бы работать. Для нового источника — ссылка на открытый API и его лицензия.
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Тип
+      options:
+        - Новый источник данных
+        - Новый показатель или действие оракула
+        - Улучшение интерфейса
+        - Эксплуатация и производительность
+        - Документация
+        - Другое
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Что уже пробовали
+      description: Существующие способы решить задачу и чем они не подошли.

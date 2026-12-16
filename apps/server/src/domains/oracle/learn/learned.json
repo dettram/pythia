@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "entityForms": [
+    {
+      "forms": ["дании"],
+      "kind": "economy",
+      "value": "DNK"
+    }
+  ],
+  "metricWords": []
+}

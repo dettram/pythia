@@ -1,0 +1,183 @@
+import { useQuery } from '@apollo/client/react'
+import { useEffect, useState } from 'react'
+import { MetricCard } from '../components/MetricCard'
+import { OracleEmpty } from '../components/OracleEmpty'
+import { OracleLoader } from '../components/OracleLoader'
+import { describeError } from '../errors'
+import { formatCompact, formatFraction, numberFormat } from '../format'
+import { dbStatusLabel } from '../labels'
+import { GATEWAY_MONITORING_QUERY, LIVE_CONTEXT } from '../graphql/queries'
+
+const SUBGRAPH_STATUS: Record<string, { label: string; tone: string }> = {
+  ok: { label: 'в порядке', tone: 'ok' },
+  degraded: { label: 'деградация', tone: 'warn' },
+  unhealthy: { label: 'сбой', tone: 'danger' },
+  unreachable: { label: 'недоступна', tone: 'danger' },
+  unknown: { label: 'неизвестно', tone: 'muted' },
+}
+
+const clockFormat = new Intl.DateTimeFormat('ru-RU', {
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+})
+
+export function MonitorScreen() {
+  const { data, error, refetch } = useQuery(GATEWAY_MONITORING_QUERY, {
+    pollInterval: 5000,
+    context: LIVE_CONTEXT,
+    skipPollAttempt: () => document.hidden,
+  })
+  const monitoring = data?.gatewayMonitoring ?? null
+  const failure = error ? describeError(error) : null
+  const [updatedAt, setUpdatedAt] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (monitoring) {
+      setUpdatedAt(clockFormat.format(new Date()))
+    }
+  }, [monitoring])
+
+  // Пока вкладка скрыта опрос не ходит (skipPollAttempt); при возврате — обновляем сразу.
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (!document.hidden) {
+        void refetch()
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange)
+  }, [refetch])
+
+  const gateway = monitoring?.gateway
+
+  return (
+    <section className="screen">
+      <header className="screen__header">
+        <h2 className="screen__title">Мониторинг</h2>
+        <p className="screen__hint">
+          Шлюз, подграфы и трейсы сквозь граф
+          {updatedAt ? ` · обновлено ${updatedAt}` : ''}
+          {gateway ? ` · лимит ${gateway.rateLimit.limitRps} запросов/с` : ''}
+        </p>
+      </header>
+
+      {failure && (
+        <p className="state state--error" title={failure.detail}>
+          {failure.title}
+        </p>
+      )}
+      {!data && !failure && <OracleLoader text="Собираю показания…" />}
+      {data && !monitoring && (
+        <OracleEmpty
+          title="Метрики шлюза недоступны"
+          hint="Опрос продолжается — покажу сводку, как только шлюз ответит."
+        />
+      )}
+
+      {gateway && (
+        <div className="cards cards--six">
+          <MetricCard label={['Запросов', 'в секунду']} value={formatFraction(gateway.rps, 1)} />
+          <MetricCard label={['Всего', 'запросов']} value={formatCompact(gateway.requests)} />
+          <MetricCard
+            label={['Отклик', 'P95']}
+            value={formatFraction(gateway.p95Ms, 1)}
+            unit="мс"
+          />
+          <MetricCard
+            label={['Выполняется', 'сейчас']}
+            value={numberFormat.format(gateway.inFlight)}
+          />
+          <MetricCard label={['Попаданий', 'в кэш']} value={formatCompact(gateway.cacheHits)} />
+          <MetricCard
+            label={['Отклонено', 'лимитом']}
+            value={formatCompact(gateway.rateLimit.limitedTotal)}
+          />
+        </div>
+      )}
+
+      {monitoring && (
+        <div className="wtable">
+          <div className="wtable__head wtable__head--subgraphs">
+            <span>Подграфа</span>
+            <span>Статус</span>
+            <span>Отклик</span>
+            <span>База</span>
+            <span>Работает</span>
+          </div>
+          {monitoring.subgraphs.map((subgraph) => {
+            const meta = SUBGRAPH_STATUS[subgraph.status] ?? {
+              label: subgraph.status,
+              tone: 'muted',
+            }
+            return (
+              <div key={subgraph.name} className="wtable__row wtable__row--subgraphs">
+                <span className="wloc">{subgraph.name}</span>
+                <span>
+                  <span className={`badge badge--${meta.tone}`}>{meta.label}</span>
+                </span>
+                <span>{subgraph.latencyMs >= 0 ? `${subgraph.latencyMs} мс` : '—'}</span>
+                <span>{dbStatusLabel(subgraph.db)}</span>
+                <span>{formatUptime(subgraph.uptimeSec)}</span>
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {monitoring && (
+        <section className="panel">
+          <div className="panel__head">
+            <h3 className="panel__title">Трейсы сквозь граф</h3>
+            <span className="panel__hint">последние {monitoring.traces.length} запросов</span>
+          </div>
+          {monitoring.traces.length === 0 && (
+            <p className="panel__note">Трейсов пока нет — сделайте любой запрос к данным.</p>
+          )}
+          <ul className="traces">
+            {monitoring.traces.map((trace) => (
+              <li key={trace.traceId} className="trace">
+                <span className="trace__operation">
+                  <span className="trace__name">{trace.operation}</span>
+                  <span className="trace__meta">
+                    {formatFraction(trace.durationMs, 0)} мс · {trace.traceId.slice(0, 8)}
+                    {trace.status === 'error' ? ' · с ошибкой' : ''}
+                  </span>
+                </span>
+                <span className="trace__spans">
+                  {trace.fromCache && <span className="badge badge--muted">кэш</span>}
+                  {trace.error && (
+                    <span className="badge badge--danger" title={trace.error}>
+                      ошибка
+                    </span>
+                  )}
+                  {trace.spans.map((span, index) => (
+                    <span
+                      key={`${span.subgraph}-${index}`}
+                      className={`spanchip${span.error ? ' spanchip--error' : ''}`}
+                      title={
+                        span.error ?? `${span.subgraph}: ${formatFraction(span.durationMs, 1)} мс`
+                      }
+                    >
+                      {span.subgraph} {formatFraction(span.durationMs, 0)} мс
+                    </span>
+                  ))}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </section>
+  )
+}
+
+function formatUptime(seconds: number): string {
+  if (seconds < 60) {
+    return `${seconds} с`
+  }
+  if (seconds < 3600) {
+    return `${Math.floor(seconds / 60)} мин`
+  }
+  return `${Math.floor(seconds / 3600)} ч ${Math.floor((seconds % 3600) / 60)} мин`
+}

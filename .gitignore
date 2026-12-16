@@ -1,0 +1,39 @@
+# Зависимости и сборка
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Секреты и локальная конфигурация
+.env
+.env.*
+!.env.example
+
+# База и копии
+apps/server/data/
+backups/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
+# Результаты прогонов: замеры, smoke, демо — воспроизводятся командами
+coverage/
+reports/
+scripts/smoke-result.json
+scripts/smoke-api-result.json
+scripts/glyphfield-validate-result.json
+scripts/*-result.json
+scripts/bench-phase*.json
+
+# Редакторы и инструменты
+.obsidian/
+.agents/
+.serena/
+.vscode/
+.idea/
+.publish-manifest.json
+
+# Python-сервис Femida: окружение и кэши живут вне репозитория — здесь только код
+.pytest_cache/
+__pycache__/
+*.pyc
+.venv/

@@ -1,0 +1,16 @@
+packages:
+  - apps/*
+  - packages/*
+
+permissions:
+  '@apollo/client':
+    build: true
+    skills: true
+  '@apollo/protobufjs':
+    build: true
+  '@apollo/usage-reporting-protobuf':
+    build: true
+  esbuild:
+    build: true
+  protobufjs:
+    build: true

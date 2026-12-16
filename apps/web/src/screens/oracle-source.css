@@ -1,0 +1,13 @@
+/* Общий экран источника по каталогу оракула: только компоновка своих блоков —
+   карточки (.cards/.card), панель (.panel) и состояния приходят из styles.css. */
+
+/* Чипы-примеры — ссылки, а не кнопки: якорю нужны компоновка и отмена подчёркивания. */
+.oracle-source .chip {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.oracle-source .panel .chips {
+  margin-bottom: 0;
+}

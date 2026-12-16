@@ -1,0 +1,161 @@
+import { lazy, Suspense, useEffect, useState } from 'react'
+import type { ComponentType, LazyExoticComponent } from 'react'
+import { ThetaMark, Wordmark } from './components/Brand'
+import { ThetaPulse } from './components/ThetaPulse'
+import { CollectButton } from './components/CollectButton'
+import { OracleLoader } from './components/OracleLoader'
+import { ThemeSwitcher } from './components/ThemeSwitcher'
+import { HomeScreen } from './screens/HomeScreen'
+import {
+  PRIMARY,
+  SOURCES,
+  parseHash,
+  routeToHash,
+  sourceById,
+  type SourceScreenProps,
+  type WebRoute,
+} from './nav'
+
+// «Обзор» в основном чанке, остальные экраны — ленивые. Реестры уровней
+// навигации и адресов — в nav.ts; источники берутся оттуда же.
+const loadAsk = () => import('./screens/AskScreen')
+const loadMonitor = () => import('./screens/MonitorScreen')
+
+const AskScreen = lazy(async () => ({ default: (await loadAsk()).AskScreen }))
+const MonitorScreen = lazy(async () => ({ default: (await loadMonitor()).MonitorScreen }))
+
+const SOURCE_SCREENS = Object.fromEntries(
+  SOURCES.map((entry) => [entry.id, lazy(entry.load)]),
+) as Record<string, LazyExoticComponent<ComponentType<SourceScreenProps>>>
+
+const freshParams = () => new URLSearchParams()
+
+export function App() {
+  const [route, setRoute] = useState<WebRoute>(() => parseHash(window.location.hash))
+
+  useEffect(() => {
+    // Прежние адреса (#stories…) здесь же переписываются на канонические.
+    window.history.replaceState(null, '', routeToHash(route))
+    const onHashChange = () => setRoute(parseHash(window.location.hash))
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [route])
+
+  // Предзагрузка ленивых экранов после первой отрисовки: переключение уровней
+  // навигации не показывает состояние загрузки.
+  useEffect(() => {
+    const preload = () => {
+      void loadAsk()
+      void loadMonitor()
+      for (const entry of SOURCES) {
+        void entry.load()
+      }
+    }
+    if (typeof window.requestIdleCallback === 'function') {
+      const handle = window.requestIdleCallback(preload, { timeout: 2000 })
+      return () => window.cancelIdleCallback(handle)
+    }
+    const timer = window.setTimeout(preload, 2000)
+    return () => window.clearTimeout(timer)
+  }, [])
+
+  const goHome = () => setRoute({ primary: 'home', source: null, params: freshParams() })
+
+  return (
+    <>
+      <ThetaPulse />
+      <header className="topbar">
+        <a
+          className="brand"
+          href="#top"
+          aria-label="Pythia — на главный экран"
+          onClick={(event) => {
+            event.preventDefault()
+            goHome()
+          }}
+        >
+          <ThetaMark className="brand__mark" />
+          <Wordmark className="brand__word" />
+        </a>
+
+        <nav className="tabs" aria-label="Разделы">
+          {PRIMARY.map((entry) => (
+            <button
+              key={entry.id}
+              type="button"
+              className={`tab${route.primary === entry.id ? ' tab--active' : ''}`}
+              aria-current={route.primary === entry.id ? 'page' : undefined}
+              onClick={() => {
+                // «Источники» открывают выбранный источник или первый из реестра.
+                const keep = route.primary === 'sources'
+                if (entry.id === 'sources') {
+                  setRoute({
+                    primary: 'sources',
+                    source: keep ? route.source : null,
+                    params: keep ? route.params : freshParams(),
+                  })
+                  return
+                }
+                setRoute({ primary: entry.id, source: null, params: freshParams() })
+              }}
+            >
+              {entry.label}
+            </button>
+          ))}
+        </nav>
+
+        <div className="topbar__actions">
+          <ThemeSwitcher />
+          <CollectButton />
+        </div>
+      </header>
+
+      <main className="app" id="top">
+        {route.primary === 'sources' && (
+          <nav className="subnav" aria-label="Источники">
+            {SOURCES.map((entry) => (
+              <button
+                key={entry.id}
+                type="button"
+                className={`tab${route.source === entry.id ? ' tab--active' : ''}`}
+                aria-current={route.source === entry.id ? 'page' : undefined}
+                onClick={() =>
+                  setRoute({ primary: 'sources', source: entry.id, params: freshParams() })
+                }
+              >
+                {entry.label}
+              </button>
+            ))}
+          </nav>
+        )}
+
+        <Suspense fallback={<OracleLoader />}>
+          {route.primary === 'home' && <HomeScreen />}
+          {route.primary === 'ask' && <AskScreen />}
+          {route.primary === 'sources' && <SourceScreen route={route} />}
+          {route.primary === 'monitor' && <MonitorScreen />}
+        </Suspense>
+      </main>
+
+      <footer className="footer">
+        Все данные — через GraphQL <code>POST /graphql</code>
+      </footer>
+    </>
+  )
+}
+
+/** Экран источника: компонент и пропсы берутся из реестра по адресу. */
+function SourceScreen({ route }: { route: WebRoute }) {
+  const entry = sourceById(route.source)
+  const Screen = SOURCE_SCREENS[entry.id]
+  if (Screen == null) {
+    return null
+  }
+  // Ключ пересоздаёт экран при новом адресе: поиск из «Спросить» подставляется заново.
+  return (
+    <Screen
+      key={`${entry.id}?${route.params.toString()}`}
+      {...(entry.props?.(route.params) ?? {})}
+    />
+  )
+}

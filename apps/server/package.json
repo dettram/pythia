@@ -1,0 +1,42 @@
+{
+  "name": "@pythia/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "dev": "cross-env NODE_OPTIONS=--use-system-ca concurrently -n core,weather,hn,wiki,geo,energy,finance,gateway -c yellow,cyan,magenta,blue,red,brightYellow,brightCyan,green \"tsx watch src/entries/core.ts\" \"tsx watch src/entries/weather.ts\" \"tsx watch src/entries/hn.ts\" \"tsx watch src/entries/wiki.ts\" \"tsx watch src/entries/geo.ts\" \"tsx watch src/entries/energy.ts\" \"tsx watch src/entries/finance.ts\" \"tsx watch src/entries/gateway.ts\"",
+    "dev:core": "cross-env NODE_OPTIONS=--use-system-ca tsx watch src/entries/core.ts",
+    "dev:gateway": "cross-env NODE_OPTIONS=--use-system-ca tsx watch src/entries/gateway.ts",
+    "dev:geo": "cross-env NODE_OPTIONS=--use-system-ca tsx watch src/entries/geo.ts",
+    "dev:energy": "cross-env NODE_OPTIONS=--use-system-ca tsx watch src/entries/energy.ts",
+    "dev:finance": "cross-env NODE_OPTIONS=--use-system-ca tsx watch src/entries/finance.ts",
+    "collect": "cross-env NODE_OPTIONS=--use-system-ca tsx src/collector/cli.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "cross-env NODE_OPTIONS=--use-system-ca node dist/entries/core.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@apollo/gateway": "^2.14.5",
+    "@apollo/server": "^5.5.4",
+    "@apollo/subgraph": "^2.17.0",
+    "@as-integrations/express5": "^1.1.2",
+    "@pythia/femida": "workspace:*",
+    "better-sqlite3": "^13.2.0",
+    "cors": "^2.8.6",
+    "dataloader": "^2.2.3",
+    "express": "^5.3.0",
+    "graphql": "^16.11.0",
+    "graphql-tag": "^2.12.7",
+    "prom-client": "^15.1.3"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.11",
+    "concurrently": "^10.1.0",
+    "cross-env": "^10.1.0",
+    "tsx": "^4.23.15"
+  }
+}

@@ -1,0 +1,8 @@
+node_modules
+dist
+pnpm-lock.yaml
+Pythia
+reports
+apps/web/src/brand/theta.ts
+tools/femida-sidecar/.pytest_cache
+tools/femida-sidecar/.venv

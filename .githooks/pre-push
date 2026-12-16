@@ -1,0 +1,27 @@
+#!/bin/sh
+# Полная проверка перед пушем: pnpm verify (format:check, lint, typecheck, test,
+# build, затем smoke API и smoke интерфейса — флот должен быть поднят).
+# Пропустить разово: SKIP_HOOKS=1 git push …
+
+if [ "$SKIP_HOOKS" = "1" ]; then
+  echo "pre-push: пропущено (SKIP_HOOKS=1)"
+  exit 0
+fi
+
+# Машинная настройка Pythia: node/pnpm не в PATH по умолчанию — добавляем, если pnpm не найден.
+# В git-bash путь Windows должен быть переведён в POSIX (cygpath), иначе обёртка pnpm ломается.
+if ! command -v pnpm >/dev/null 2>&1; then
+  if command -v cygpath >/dev/null 2>&1; then
+    export PATH="$(cygpath -u "$LOCALAPPDATA")/Programs/node:$PATH"
+  else
+    export PATH="$LOCALAPPDATA/Programs/node:$PATH"
+  fi
+fi
+
+echo "pre-push: полная проверка (pnpm verify)…"
+pnpm run verify || {
+  echo "pre-push: verify не прошло — пуш отменён; чинить до «pnpm verify» без ошибок"
+  exit 1
+}
+
+echo "pre-push: ок"

@@ -1,0 +1,26 @@
+# Контекст сборки — только то, что копирует Dockerfile.
+.git
+.opencode
+.agents
+Pythia
+brand
+reports
+
+# Зависимости и сборки хоста не должны попасть в образ
+# (иначе COPY перетрёт контейнерные node_modules windows-бинарниками).
+node_modules
+**/node_modules
+**/dist
+*.tsbuildinfo
+
+# Локальные данные и окружение.
+apps/server/data
+.env
+.env.*
+backups
+
+# Из scripts/ нужен только скрипт резервной копии.
+scripts/*
+!scripts/backup-db.mjs
+
+*.md

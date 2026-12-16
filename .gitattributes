@@ -1,0 +1,9 @@
+# Текстовые файлы — LF в репозитории и в рабочих копиях: prettier --check
+# падает на CRLF-выкладке (свежий клон на Windows без этого правила
+# проваливал форматирование). Двоичные — как есть.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.db binary
+*.woff2 binary

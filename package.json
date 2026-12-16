@@ -1,0 +1,46 @@
+{
+  "name": "pythia",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pythia — оракул над данными: GraphQL-шлюз Federation над 17 открытыми источниками и детерминированный движок «вопрос → число»",
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "femida:build": "pnpm --filter @pythia/femida build",
+    "dev": "pnpm run femida:build && pnpm --parallel --filter @pythia/server --filter @pythia/web run dev",
+    "build": "pnpm -r run build",
+    "typecheck": "pnpm run femida:build && pnpm -r run typecheck",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "smoke:graphql": "node scripts/smoke-graphql.mjs",
+    "smoke:api": "node scripts/smoke-api.mjs",
+    "smoke:web": "node scripts/smoke-web.mjs",
+    "benchmark": "node scripts/benchmark.mjs",
+    "test": "pnpm run femida:build && vitest run",
+    "seed": "pnpm --filter @pythia/server exec tsx src/db-seed.ts",
+    "verify": "node scripts/verify.mjs",
+    "demo:resilience": "node scripts/demo-resilience.mjs",
+    "demo:ratelimit": "node scripts/demo-ratelimit.mjs",
+    "femida:train": "pnpm --filter @pythia/server exec tsx src/domains/oracle/train/cli.ts",
+    "femida:mine": "pnpm --filter @pythia/server exec tsx src/domains/oracle/learn/mine.ts",
+    "femida:learn": "pnpm --filter @pythia/server exec tsx src/domains/oracle/learn/apply.ts",
+    "femida:mutate": "pnpm --filter @pythia/server exec tsx src/domains/oracle/train/mutate-cli.ts",
+    "femida:calibrate": "pnpm --filter @pythia/server exec tsx src/domains/oracle/train/calibrate-cli.ts",
+    "femida:values:make": "pnpm --filter @pythia/server exec tsx src/domains/oracle/train/value-set.ts",
+    "femida:values": "pnpm --filter @pythia/server exec tsx src/domains/oracle/train/value-cli.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,279 @@
+# Pythia в Docker: девять сервисов из одного образа (роль выбирает команда),
+# статика клиента — отдельный контейнер nginx. Наружу смотрит только веб (nginx);
+# порт шлюза по умолчанию опубликован на loopback — для администратора и проверок.
+#
+# Поднимается одной командой: docker compose up -d --build
+# Переменные — в .env.example (скопировать в .env при желании).
+
+name: pythia
+
+# Общий шаблон сборки node-сервисов.
+x-node-build: &node-build
+  context: .
+  dockerfile: Dockerfile
+  target: runtime
+
+# Общее окружение всех сервисов Node.
+x-common-env: &common-env
+  NODE_ENV: production
+  PYTHIA_DB_PATH: /data/pythia.db
+  PYTHIA_SHUTDOWN_TIMEOUT_MS: ${PYTHIA_SHUTDOWN_TIMEOUT_MS:-30000}
+
+# Ритм проверок здоровья; сам test — в каждом сервисе (порт свой).
+x-node-healthcheck: &node-healthcheck
+  interval: 10s
+  timeout: 5s
+  retries: 12
+  start_period: 15s
+
+# Журналы контейнеров с ротацией: без предела json-file растёт, пока не кончится диск.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '3'
+
+# Ужесточение контейнера: без дополнительных прав и без поднятия привилегий.
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+services:
+  # ── Подграфы (7) ─────────────────────────────────────────────────────────
+  core:
+    build: *node-build
+    command: node dist/entries/core.js
+    environment:
+      <<: *common-env
+      PORT: 4001
+      # Откуда core тянет служебную сводку шлюза (Query.gatewayMonitoring).
+      GATEWAY_INTERNAL_URL: http://gateway:4000
+      BREAKER_FAILURE_THRESHOLD: ${BREAKER_FAILURE_THRESHOLD:-3}
+      BREAKER_COOLDOWN_SEC: ${BREAKER_COOLDOWN_SEC:-900}
+      # Тот же токен, что у шлюза: по нему состояние коллектора честно говорит
+      # интерфейсу, что сбор запускает администратор (collectorState.canCollect).
+      COLLECT_TOKEN: ${COLLECT_TOKEN:-}
+    volumes:
+      - pythia-data:/data
+      - pythia-backups:/backups
+    healthcheck:
+      <<: *node-healthcheck
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:4001/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+    # core дожидается текущего сбора (до PYTHIA_SHUTDOWN_TIMEOUT_MS) — таймаут с запасом.
+    stop_grace_period: 45s
+    restart: unless-stopped
+    logging: *default-logging
+    <<: *hardening
+
+  weather:
+    build: *node-build
+    command: node dist/entries/weather.js
+    environment: *common-env
+    volumes:
+      - pythia-data:/data
+    healthcheck:
+      <<: *node-healthcheck
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:4002/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+    restart: unless-stopped
+    logging: *default-logging
+    <<: *hardening
+
+  hn:
+    build: *node-build
+    command: node dist/entries/hn.js
+    environment: *common-env
+    volumes:
+      - pythia-data:/data
+    healthcheck:
+      <<: *node-healthcheck
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:4003/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+    restart: unless-stopped
+    logging: *default-logging
+    <<: *hardening
+
+  wiki:
+    build: *node-build
+    command: node dist/entries/wiki.js
+    environment: *common-env
+    volumes:
+      - pythia-data:/data
+    healthcheck:
+      <<: *node-healthcheck
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:4004/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+    restart: unless-stopped
+    logging: *default-logging
+    <<: *hardening
+
+  geo:
+    build: *node-build
+    command: node dist/entries/geo.js
+    environment: *common-env
+    volumes:
+      - pythia-data:/data
+    healthcheck:
+      <<: *node-healthcheck
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:4005/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+    restart: unless-stopped
+    logging: *default-logging
+    <<: *hardening
+
+  energy:
+    build: *node-build
+    command: node dist/entries/energy.js
+    environment: *common-env
+    volumes:
+      - pythia-data:/data
+    healthcheck:
+      <<: *node-healthcheck
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:4006/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+    restart: unless-stopped
+    logging: *default-logging
+    <<: *hardening
+
+  finance:
+    build: *node-build
+    command: node dist/entries/finance.js
+    environment: *common-env
+    volumes:
+      - pythia-data:/data
+    healthcheck:
+      <<: *node-healthcheck
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:4007/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+    restart: unless-stopped
+    logging: *default-logging
+    <<: *hardening
+
+  # ── Шлюз Federation ─────────────────────────────────────────────────────
+  gateway:
+    build: *node-build
+    command: node dist/entries/gateway.js
+    environment:
+      <<: *common-env
+      GATEWAY_PORT: 4000
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      GATEWAY_MAX_INFLIGHT: ${GATEWAY_MAX_INFLIGHT:-256}
+      RATE_LIMIT_RPS: ${RATE_LIMIT_RPS:-200}
+      RATE_LIMIT_BURST: ${RATE_LIMIT_BURST:-200}
+      RESPONSE_CACHE_TTL_MS: ${RESPONSE_CACHE_TTL_MS:-30000}
+      MONITORING_TTL_MS: ${MONITORING_TTL_MS:-1000}
+      CORE_GRAPHQL_URL: http://core:4001/graphql
+      CORE_HEALTH_URL: http://core:4001/health
+      WEATHER_GRAPHQL_URL: http://weather:4002/graphql
+      WEATHER_HEALTH_URL: http://weather:4002/health
+      HN_GRAPHQL_URL: http://hn:4003/graphql
+      HN_HEALTH_URL: http://hn:4003/health
+      WIKI_GRAPHQL_URL: http://wiki:4004/graphql
+      WIKI_HEALTH_URL: http://wiki:4004/health
+      GEO_GRAPHQL_URL: http://geo:4005/graphql
+      GEO_HEALTH_URL: http://geo:4005/health
+      ENERGY_GRAPHQL_URL: http://energy:4006/graphql
+      ENERGY_HEALTH_URL: http://energy:4006/health
+      FINANCE_GRAPHQL_URL: http://finance:4007/graphql
+      FINANCE_HEALTH_URL: http://finance:4007/health
+      # Защита перед публикацией (описание — в .env.example): пределы документа,
+      # интроспекция схемы и токен запуска сбора.
+      GATEWAY_MAX_DEPTH: ${GATEWAY_MAX_DEPTH:-10}
+      GATEWAY_MAX_COMPLEXITY: ${GATEWAY_MAX_COMPLEXITY:-1000}
+      GATEWAY_INTROSPECTION: ${GATEWAY_INTROSPECTION:-0}
+      COLLECT_TOKEN: ${COLLECT_TOKEN:-}
+    # Порт шлюза — только на loopback хоста: администратор и проверки. Наружу
+    # клиент ходит через nginx (сервис web). PYTHIA_GATEWAY_BIND=0.0.0.0 публикует
+    # порт шире, но прямой запрос со своим X-Forwarded-For уходит от ограничителя.
+    ports:
+      - '${PYTHIA_GATEWAY_BIND:-127.0.0.1}:${PYTHIA_GATEWAY_PORT:-4000}:4000'
+    healthcheck:
+      <<: *node-healthcheck
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:4000/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+    depends_on:
+      core:
+        condition: service_healthy
+      weather:
+        condition: service_healthy
+      hn:
+        condition: service_healthy
+      wiki:
+        condition: service_healthy
+      geo:
+        condition: service_healthy
+      energy:
+        condition: service_healthy
+      finance:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *default-logging
+    <<: *hardening
+
+  # ── Статика клиента (nginx) ─────────────────────────────────────────────
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: web
+    ports:
+      - '${PYTHIA_WEB_PORT:-5173}:8080'
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8080/']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+    depends_on:
+      gateway:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *default-logging
+    <<: *hardening
+
+volumes:
+  pythia-data:
+  pythia-backups:

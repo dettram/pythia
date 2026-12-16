@@ -19,5 +19,5 @@
 - Развёртывание в Docker Compose, резервное копирование базы, политика безопасности перед публикацией.
 - CI на GitHub Actions: проверки, тесты на засеянной базе, сборка, smoke API и интерфейса на живом сборе.
 
-[Unreleased]: https://github.com/dettram/pythia/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/dettram/pythia/releases/tag/v0.1.0
+[Unreleased]: https://github.com/theta-oracle/pythia/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/theta-oracle/pythia/releases/tag/v0.1.0

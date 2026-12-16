@@ -451,10 +451,13 @@ const detailQuery = `
   }
 `
 
-async function tryOnce(query, vars) {
+async function tryOnce(query, vars, bypassCache = false) {
   const response = await fetch(endpoint, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: {
+      'content-type': 'application/json',
+      ...(bypassCache ? { 'x-bypass-cache': '1' } : {}),
+    },
     body: JSON.stringify({ query, variables: vars }),
   })
   const body = await response.json()
@@ -746,7 +749,7 @@ function parseAnswerNumber(value) {
 }
 
 async function oracleValue(frame) {
-  const body = await tryOnce(oracleAnswerQuery, { frame })
+  const body = await tryOnce(oracleAnswerQuery, { frame }, true)
   const answer = body.data?.oracleAnswer
   if (answer == null || answer.status !== 'ANSWER') {
     throw new Error(`oracle не ответил числом: ${answer?.status ?? 'null'} ${answer?.reason ?? ''}`)
@@ -762,7 +765,9 @@ async function runOracleCrossCheck() {
   const today = day(0)
 
   const fetchRefs = async () => {
-    const data = (await tryOnce(oracleCrossQuery, { from30, from7, today })).data
+    // Повтор после ответа оракула обязан видеть свежие данные, а не 30-секундный
+    // кэш шлюза (иначе живое наблюдение 1.5/1.4 не догоняется повтором).
+    const data = (await tryOnce(oracleCrossQuery, { from30, from7, today }, true)).data
     if (data == null) {
       console.error('ORACLE CROSS FAILED: доменные ссылки не получились')
       process.exit(1)

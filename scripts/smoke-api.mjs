@@ -761,11 +761,15 @@ async function runOracleCrossCheck() {
   const from7 = day(6)
   const today = day(0)
 
-  const refs = (await tryOnce(oracleCrossQuery, { from30, from7, today })).data
-  if (refs == null) {
-    console.error('ORACLE CROSS FAILED: доменные ссылки не получились')
-    process.exit(1)
+  const fetchRefs = async () => {
+    const data = (await tryOnce(oracleCrossQuery, { from30, from7, today })).data
+    if (data == null) {
+      console.error('ORACLE CROSS FAILED: доменные ссылки не получились')
+      process.exit(1)
+    }
+    return data
   }
+  const refs = await fetchRefs()
 
   // Прямая SQL-выборка для средней температуры за полный месяц:
   // у доменного ряда (weatherDays) нет месячной границы.
@@ -835,6 +839,9 @@ async function runOracleCrossCheck() {
           entities: {},
           mode: 'VALUE',
         }),
+      // Живой сборщик может вставить событие между доменным запросом и
+      // вопросом оракулу (все окна разом +1): сверяем и с повтором после.
+      refetch: async () => (await fetchRefs()).quakes30.total,
       tol: 0.5,
     },
     {
@@ -848,6 +855,7 @@ async function runOracleCrossCheck() {
           entities: {},
           mode: 'VALUE',
         }),
+      refetch: async () => (await fetchRefs()).quakes7.total,
       tol: 0.5,
     },
     {
@@ -861,6 +869,7 @@ async function runOracleCrossCheck() {
           entities: {},
           mode: 'VALUE',
         }),
+      refetch: async () => (await fetchRefs()).quakesToday.total,
       tol: 0.5,
     },
     {
@@ -874,6 +883,7 @@ async function runOracleCrossCheck() {
           entities: {},
           mode: 'VALUE',
         }),
+      refetch: async () => (await fetchRefs()).quakeMax30.items[0].mag,
       tol: 0.051,
     },
     {
@@ -1039,15 +1049,26 @@ async function runOracleCrossCheck() {
       console.log(`MISMATCH ${pair.name}: oracle error — ${String(error).slice(0, 120)}`)
       continue
     }
-    const ok =
-      pair.expect != null && Number.isFinite(oracle) && Math.abs(oracle - pair.expect) <= pair.tol
+    const closeEnough = (expected) =>
+      expected != null && Number.isFinite(oracle) && Math.abs(oracle - expected) <= pair.tol
+    let expected = pair.expect
+    let ok = closeEnough(expected)
+    if (!ok && typeof pair.refetch === 'function') {
+      try {
+        const fresh = await pair.refetch()
+        if (closeEnough(fresh)) {
+          expected = fresh
+          ok = true
+        }
+      } catch {
+        // повтор доменного запроса не удался — остаётся первое сравнение
+      }
+    }
     if (!ok) {
       mismatched += 1
     }
-    results.push({ name: pair.name, expect: pair.expect, oracle, tol: pair.tol, ok })
-    console.log(
-      `${ok ? 'MATCH  ' : 'MISMATCH'} ${pair.name}: oracle=${oracle}, domain=${pair.expect}`,
-    )
+    results.push({ name: pair.name, expect: expected, oracle, tol: pair.tol, ok })
+    console.log(`${ok ? 'MATCH  ' : 'MISMATCH'} ${pair.name}: oracle=${oracle}, domain=${expected}`)
   }
 
   mkdirSync(new URL('../reports/', import.meta.url), { recursive: true })

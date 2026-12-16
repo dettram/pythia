@@ -28,7 +28,7 @@ import {
 import { learnedMetricWordMap } from '../learn/learned.js'
 import { CONFIDENCE, SEMANTIC, WEIGHTS } from './params.js'
 import { isOneTypo, keysMatch, wordKey } from './stem.js'
-import { GREETING_WORDS, isDomainWord, isStopWord, SOURCE_ALIASES } from './dicts.js'
+import { GREETING_WORDS, isDomainWord, isFillerWord, isStopWord, SOURCE_ALIASES } from './dicts.js'
 import type { Question } from './text.js'
 import type { SemanticEvidence } from './semantic.js'
 
@@ -267,6 +267,7 @@ export function scoreMetrics(
         options.consumed[token.index] === true ||
         isStopWord(token.word) ||
         isDomainWord(token.word) ||
+        isFillerWord(token.word) ||
         GREETING_WORDS.has(token.word) ||
         /^\d+$/.test(token.word)
       ) {

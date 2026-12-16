@@ -1330,9 +1330,15 @@ export const STYLES: Style[] = [
           `как распределена топливная смесь ${p}`.trim(),
         ]) as string
       }
-      // Сравнение источников по числу записей движок не умеет: клетка
-      // (meta.records × compare) исключена в buildCells.
-      throw new Error('стиль 7 не умеет meta.records × compare — клетка должна быть исключена')
+      // Общее сравнение двух сущностей (макро, Евростат): «сравни рост ВВП в
+      // стране Польша и Чехия» — рамка compare с двумя сущностями вида;
+      // план сущностей может быть и пустым («сравни рост ВВП»).
+      const gen = metricGen(id, rng)
+      const e = entityPhrase(plan, rng, true) ?? ''
+      return pick(rng, [
+        `сравни ${gen} ${e} ${p}`.trim(),
+        `сравни ${gen} ${e} — ${p}`.trim(),
+      ]) as string
     },
   },
   {

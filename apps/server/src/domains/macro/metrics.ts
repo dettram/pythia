@@ -26,7 +26,14 @@ function macroSeries(indicator: string): NonNullable<MetricDescriptor['series']>
   }
 }
 
-const MACRO_AGGREGATES: MetricDescriptor['supports'] = ['last', 'change', 'max', 'min', 'avg']
+const MACRO_AGGREGATES: MetricDescriptor['supports'] = [
+  'last',
+  'change',
+  'max',
+  'min',
+  'avg',
+  'compare',
+]
 
 export const macroMetrics: MetricDescriptor[] = [
   {
@@ -70,7 +77,7 @@ export const macroMetrics: MetricDescriptor[] = [
     label: 'ВВП на душу населения',
     unit: '$',
     about:
-      'сколько произведено на одного человека в стране: достаток, благосостояние, на душу, на жителя, на человека, душевой достаток стран',
+      'сколько произведено на одного человека в стране: достаток, благосостояние, на душу, на жителя, на человека, приходится на человека, душевой достаток стран',
     entityKind: 'economy',
     supports: MACRO_AGGREGATES,
     defaultAggregate: 'last',

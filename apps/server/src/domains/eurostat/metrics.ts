@@ -28,7 +28,14 @@ function eurostatSeries(series: string): NonNullable<MetricDescriptor['series']>
   }
 }
 
-const EUROSTAT_AGGREGATES: MetricDescriptor['supports'] = ['last', 'change', 'max', 'min', 'avg']
+const EUROSTAT_AGGREGATES: MetricDescriptor['supports'] = [
+  'last',
+  'change',
+  'max',
+  'min',
+  'avg',
+  'compare',
+]
 
 export const eurostatMetrics: MetricDescriptor[] = [
   {
@@ -37,7 +44,7 @@ export const eurostatMetrics: MetricDescriptor[] = [
     label: 'Инфляция по Евростату',
     unit: '%',
     about:
-      'инфляция по Евростату: рост цен, подорожание жизни, индекс потребительских цен, HICP, годовые цены',
+      'инфляция по Евростату (по европейской статистике): рост цен, подорожание жизни, индекс потребительских цен, HICP, годовые цены',
     entityKind: 'economy',
     supports: EUROSTAT_AGGREGATES,
     defaultAggregate: 'last',

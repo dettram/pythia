@@ -44,6 +44,8 @@ import {
   isContextVerb,
   isDomainWord,
   isFillerWord,
+  isPastVerbForm,
+  isPeriodWord,
   isStopWord,
   isVerbLike,
   translateTopic,
@@ -532,6 +534,8 @@ export function decide(
         // Наполнители и вежливость («будь добр», «слушай») — не незнакомая
         // сущность в слоте рода (одиннадцатый круг).
         isFillerWord(word) ||
+        isComparativeWord(word) ||
+        isPeriodWord(word) ||
         word === 'самая' ||
         word === 'самый' ||
         word === 'самое'
@@ -547,7 +551,7 @@ export function decide(
         if (morphVerb) {
           return true
         }
-      } else if (isVerbLike(word)) {
+      } else if (isPastVerbForm(word)) {
         return true
       }
       return (
@@ -679,8 +683,11 @@ export function decide(
         consumed[token.index] ||
         isStopWord(token.word) ||
         isDomainWord(token.word) ||
+        isPeriodWord(token.word) ||
         GREETING_WORDS.has(token.word) ||
+        isFillerWord(token.word) ||
         isComparativeWord(token.word) ||
+        /^\d+$/.test(token.word) ||
         token.word.startsWith('сам')
       ) {
         continue
@@ -690,7 +697,7 @@ export function decide(
       const shareVerb = isVerbMorph(morph, token.word)
       if (
         shareVerb === true ||
-        (shareVerb == null && isVerbLike(token.word)) ||
+        (shareVerb == null && isPastVerbForm(token.word)) ||
         isContextVerb(token.word)
       ) {
         continue
@@ -875,6 +882,25 @@ export function decide(
       groupedEntities.project = [...new Set(groupedEntities.project)]
     }
   }
+  // «В обеих Википедиях» — оба проекта (английский и русский): без языка
+  // слово «Википедиях» само по себе раздел не выбирает, а «обе» перечисляет
+  // оба собранных проекта.
+  const bothWikipedia =
+    question.tokens.some(
+      (token) =>
+        token.word.startsWith('обе') ||
+        token.word === 'оба' ||
+        token.word === 'обоих' ||
+        token.word === 'обоим',
+    ) && question.tokens.some((token) => token.word.startsWith('википед'))
+  if (bothWikipedia) {
+    groupedEntities.project = ['en.wikipedia', 'ru.wikipedia']
+    for (const label of ['Английская Википедия', 'Русская Википедия']) {
+      if (!entityLabels.some((item) => item.kind === 'project' && item.label === label)) {
+        entityLabels.push({ kind: 'project', label })
+      }
+    }
+  }
 
   // Валюта одним словом-омонимом («крона», «доллар», «песо», «рупия») без
   // полной подписи — уточнение со списком владельцев (одиннадцатый круг).
@@ -938,12 +964,29 @@ export function decide(
   // «К евро» — база сравнения (девятый круг): «что дороже к евро — доллар
   // или франк?» — обе котировки к евро, евро из списка валют убирается.
   const currencyList = groupedEntities.currency ?? []
-  if (
-    currencyList.length > 2 &&
+  const euroAsBase =
     currencyList.includes('EUR') &&
     question.tokens.some((token) => token.word === 'евро' && token.prev === 'к')
-  ) {
+  const currencyRanking = scan.rank > 0
+  if (currencyList.length > 2 && currencyList.includes('EUR') && euroAsBase) {
+    // Пара сравнения к евро: евро — база, не участник пары.
     groupedEntities.currency = currencyList.filter((value) => value !== 'EUR')
+    for (let index = entityLabels.length - 1; index >= 0; index -= 1) {
+      const label = entityLabels[index]
+      if (label?.kind === 'currency' && label.label.toLowerCase() === 'евро') {
+        entityLabels.splice(index, 1)
+      }
+    }
+  } else if (
+    currencyRanking &&
+    currencyList.length === 1 &&
+    currencyList[0] === 'EUR' &&
+    euroAsBase
+  ) {
+    // «Какая валюта подорожала к евро сильнее всех» — рейтинг всех валют
+    // против базы евро: евро не сущность рейтинга, иначе рамка становится
+    // значением одной валюты и движок честно отказывает «евро — база курсов».
+    delete groupedEntities.currency
     for (let index = entityLabels.length - 1; index >= 0; index -= 1) {
       const label = entityLabels[index]
       if (label?.kind === 'currency' && label.label.toLowerCase() === 'евро') {
@@ -1459,6 +1502,8 @@ export function decide(
   if (
     electricityWord &&
     !carbonWord &&
+    (groupedEntities.fuel?.length ?? 0) === 0 &&
+    metric.choice !== 'energy.fuel_share' &&
     metric.choice !== 'eurostat.electricity_price' &&
     findMetric('eurostat.electricity_price') != null
   ) {
@@ -1468,6 +1513,47 @@ export function decide(
       confidence: Math.max(metric.confidence, CONFIDENCE.strongFloor),
     }
     familySwapped = true
+  }
+  // Углеродная тема (CO2, углеродная интенсивность, след электросети):
+  // в будущем/по прогнозу — прогнозный ряд углеродоёмкости, в прошлом и
+  // сейчас — факт. Без этого «CO2 на киловатт-час прогнозируют» уходило
+  // к почасовой температуре по слову «прогнозируют», а «грязный час
+  // генерации завтра» — к качеству воздуха.
+  const carbonIntent =
+    question.tokens.some((token) => token.word.startsWith('углерод') || token.word === 'co2') ||
+    (question.tokens.some((token) => token.word.startsWith('генераци')) &&
+      question.tokens.some(
+        (token) => token.word.startsWith('грязн') || token.word.startsWith('чист'),
+      ))
+  const carbonForecastCue =
+    effectiveSide === 'future' ||
+    question.tokens.some(
+      (token) =>
+        token.word.startsWith('прогноз') ||
+        token.word.startsWith('обещают') ||
+        token.word.startsWith('ближайш'),
+    )
+  if (
+    carbonIntent &&
+    [
+      'forecast.temperature',
+      'forecast.precipitation_probability',
+      'air.aqi',
+      'air.pm10',
+      'air.pm25',
+      'energy.intensity',
+      'energy.intensity_forecast',
+    ].includes(metric.choice)
+  ) {
+    const carbonTarget = carbonForecastCue ? 'energy.intensity_forecast' : 'energy.intensity'
+    if (metric.choice !== carbonTarget && findMetric(carbonTarget) != null) {
+      metric = {
+        ...metric,
+        choice: carbonTarget,
+        confidence: Math.max(metric.confidence, CONFIDENCE.strongFloor),
+      }
+      familySwapped = true
+    }
   }
   // Евростат — только для его географий: названная страна вне списка
   // Евростата — близнец Всемирного банка (12 круг).
@@ -1769,6 +1855,20 @@ export function decide(
       }
     }
     familySwapped = true
+  }
+  // Доля топлива — единственный ряд Британии (carbon_generation): названная
+  // Британия — контекст источника, а не сущность-страна рамки (A019 и
+  // «какое топливо главнее в британской генерации»): экономика GBR снимается.
+  if (metric.choice === 'energy.fuel_share') {
+    const economies = groupedEntities.economy ?? []
+    if (economies.length > 0 && economies.every((code) => code === 'GBR')) {
+      delete groupedEntities.economy
+      for (let index = entityLabels.length - 1; index >= 0; index -= 1) {
+        if (entityLabels[index]?.kind === 'economy') {
+          entityLabels.splice(index, 1)
+        }
+      }
+    }
   }
   // «Рост ВВП» по Евростату — только со словом роста; иначе уровень ВБ
   // (финальное решение — после family-swap, см. ниже).
@@ -2352,6 +2452,9 @@ export function decide(
           token.word.startsWith('популярнее'),
       ) ||
       scan.hits.some((hit) => hit.aggregate === 'top'))
+  const hasExplicitCompareWord = question.tokens.some((token) =>
+    ['сравни', 'сравните', 'сравнить', 'сравнение', 'против'].includes(token.word),
+  )
   const mode = (descriptor: NonNullable<ReturnType<typeof findMetric>>): AnswerMode => {
     // Запись-рекорд («самая популярная статья», «самое мощное землетрясение») —
     // значение-запись: названием статьи, местом и временем отвечает движок.
@@ -2408,7 +2511,13 @@ export function decide(
     // «где теплее» — вопрос о победителе, ответ — ранг по максимуму за окно,
     // а не значения пары.
     if (sameKindPair && question.tokens.some((token) => isComparativeWord(token.word))) {
-      return descriptor.supports.includes('compare') ? 'compare' : 'rank'
+      // Собственное сравнение-действие — только валюты, топливо, рекорды
+      // (ADR-018); у остальных пар «где теплее» — победитель рангом.
+      const compareAction =
+        descriptor.entityKind === 'currency' ||
+        descriptor.entityKind === 'fuel' ||
+        descriptor.id === 'meta.records'
+      return descriptor.supports.includes('compare') && compareAction ? 'compare' : 'rank'
     }
     // Слова рода обязательны для ранжирования: «какая валюта…», «у кого…» —
     // либо подсказка вида совпала с показателем, либо сущности уже названы.
@@ -2443,7 +2552,11 @@ export function decide(
       descriptor.supports.includes('compare') &&
       !(sameKindPair && descriptor.entityKind === 'currency' && compareP === 0)
     ) {
-      return 'compare'
+      // «Или» без пары («выросло или упало») — не сравнение сущностей;
+      // сравнение без пары допустимо по явному слову («сравни курсы валют»).
+      if (sameKindPair || hasExplicitCompareWord) {
+        return 'compare'
+      }
     }
     if (
       scan.direction != null &&
@@ -2508,9 +2621,21 @@ export function decide(
     // средняя по природе (продолжительность жизни, доли, охваты): «сколько
     // лет в среднем живут» — свежайшее значение, не среднее по окну (ров 3).
     const avgWord = question.tokens.some((token) => wordMatches(token.word, 'средн'))
+    const comparedWithAverage =
+      question.tokens.some(
+        (token) => token.word === 'сравнению' || token.word.startsWith('сравнен'),
+      ) && avgWord
+    if (comparedWithAverage && supports('change')) {
+      // «По сравнению со средним / недельным средним» — изменение
+      // относительно базы, не среднее по окну (меняется и период: «сейчас»
+      // у изменения — окно недели).
+      return { choice: 'change', confidence: WEIGHTS.aggregateExplicit, explicit: true }
+    }
     const averageByNature =
       (descriptor as { granularity?: string }).granularity === 'year' &&
-      /(продолж|доля|уровень|средняя|индекс|охват|пользовател)/.test(descriptor.label.toLowerCase())
+      /(продолж|доля|уровень|средняя|индекс|охват|пользовател|на душу)/.test(
+        descriptor.label.toLowerCase(),
+      )
     // Явное «в среднем» у обычного ряда старше полярности в рейтинге:
     // «где за неделю было в среднем теплее всего» — рейтинг средних, а не
     // экстремумов (калибровка 16.12, blind-4 X015, blind-5 W002).
@@ -2923,9 +3048,14 @@ export function decide(
     if (
       compareP > 0 &&
       supports('compare') &&
+      mode(descriptor) === 'compare' &&
       !(sameKindPair && descriptor.entityKind === 'currency' && compareP === 0)
     ) {
-      return { choice: 'compare', confidence: WEIGHTS.aggregateExplicit, explicit: true }
+      // «Или» без пары («выросло или упало») — изменение, не сравнение
+      // сущностей; без пары сравнение допустимо по явному слову («сравни …»).
+      if (sameKindPair || hasExplicitCompareWord) {
+        return { choice: 'compare', confidence: WEIGHTS.aggregateExplicit, explicit: true }
+      }
     }
     // Рейтинг ряда-накопления («какой раздел Википедии читают больше всех»)
     // — счёт окна, не пик одного дня: описатель объявляет accumulate, код
@@ -3177,9 +3307,23 @@ export function decide(
       descriptor.entityKind != null &&
       ['topic', 'country', 'economy'].includes(descriptor.entityKind)
     ) {
-      period = { kind: 'lastDays', days: 7 }
-      if (namedPeriod?.kind === 'now' || namedPeriod == null) {
-        namedPeriod = { kind: 'lastDays', days: 7 }
+      const gran = (descriptor as { granularity?: string }).granularity
+      const coarse = gran === 'month' || gran === 'quarter' || gran === 'year'
+      if (coarse) {
+        // Годовой и квартальный ряды: окно недели в них пустое — окно
+        // описателя (два года / 400 дней), как у калибровочных наборов.
+        // Месячный ряд остаётся «сейчас»: движок берёт свежий месяц.
+        if (gran === 'year' || gran === 'quarter') {
+          period = descriptor.defaultPeriod ?? period
+          if (namedPeriod?.kind === 'now' || namedPeriod == null) {
+            namedPeriod = period
+          }
+        }
+      } else {
+        period = { kind: 'lastDays', days: 7 }
+        if (namedPeriod?.kind === 'now' || namedPeriod == null) {
+          namedPeriod = { kind: 'lastDays', days: 7 }
+        }
       }
     }
     if (frameMode === 'rank' && descriptor.custom == null) {
@@ -3224,7 +3368,7 @@ export function decide(
         // (валюты, топливо) сюда не доходит: там режим compare.
         sameKindPair &&
         question.tokens.some((token) => isComparativeWord(token.word)) &&
-        !descriptor.supports.includes('compare')
+        mode(descriptor) !== 'compare'
       ) {
         const pairDown = question.tokens.some((token) =>
           [

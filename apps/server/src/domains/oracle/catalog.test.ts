@@ -143,7 +143,9 @@ describe('каталог показателей оракула', () => {
       expect(descriptor.supports.includes('compare'), descriptor.id).toBe(
         descriptor.id === 'energy.fuel_share' ||
           descriptor.id === 'fx.rate' ||
-          descriptor.id === 'meta.records',
+          descriptor.id === 'meta.records' ||
+          descriptor.id.startsWith('macro.') ||
+          descriptor.id.startsWith('eurostat.'),
       )
     }
     expect(byId.get('weather.temperature')?.change).toBe('absolute')

@@ -1919,8 +1919,61 @@ const WINDOW_AGGREGATES: ReadonlySet<Aggregate> = new Set([
   'vs_normal',
 ])
 
+/**
+ * Для грубых рядов (месяц, квартал, год) период «сейчас» — свежий
+ * доступный бакет ряда, а не вся история: «где сейчас самая высокая
+ * безработица» ранжирует страны по последнему месяцу, а не по
+ * историческому максимуму. null — ряд не грубый или данных нет.
+ */
+function latestCoarseRange(descriptor: MetricDescriptor, nowMs: number): Range | null {
+  const gran = descriptor.granularity
+  if (gran !== 'month' && gran !== 'quarter' && gran !== 'year') {
+    return null
+  }
+  const series = descriptor.series
+  if (series == null || (series.where ?? '').includes('?')) {
+    return null
+  }
+  try {
+    const where = series.where != null ? ` WHERE ${series.where}` : ''
+    const row = getDb()
+      .prepare(`SELECT max(${series.time}) AS t FROM ${series.table}${where}`)
+      .get() as { t?: string | number | null } | undefined
+    if (row?.t == null) {
+      return null
+    }
+    const iso = String(row.t)
+    const year = Number(iso.slice(0, 4))
+    const month = Number(iso.slice(5, 7))
+    if (!Number.isFinite(year) || !Number.isFinite(month) || month < 1 || month > 12) {
+      return null
+    }
+    if (gran === 'year') {
+      return periodRange({ kind: 'year', year }, nowMs)
+    }
+    if (gran === 'month') {
+      return periodRange({ kind: 'month', year, month }, nowMs)
+    }
+    // Квартал: три месяца, оканчивающиеся месяцем метки (конец периода).
+    const start = new Date(Date.UTC(year, month - 3, 1)).toISOString().slice(0, 10)
+    const end = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10)
+    return { from: start, to: `${end}~` }
+  } catch {
+    return null
+  }
+}
+
 function withDefaultWindow(frame: Frame, descriptor: MetricDescriptor): Frame {
   if (frame.period.kind !== 'now') {
+    return frame
+  }
+  // Грубый ряд (месяц, квартал, год) на «сейчас» — свежий бакет ряда:
+  // окно недели в нём пусто, поэтому период не переписываем.
+  if (
+    descriptor.granularity === 'month' ||
+    descriptor.granularity === 'quarter' ||
+    descriptor.granularity === 'year'
+  ) {
     return frame
   }
   if (frame.mode !== 'value') {
@@ -1989,7 +2042,9 @@ export async function answerFrame(frame: Frame): Promise<OracleAnswer> {
       reason: `показатель не учитывает ${entityKindWord(unconsumed)}`,
     }
   }
-  const range = periodRange(frame.period, nowMs)
+  const range =
+    (frame.period.kind === 'now' ? latestCoarseRange(descriptor, nowMs) : null) ??
+    periodRange(frame.period, nowMs)
   // прогнозный ряд живёт только в пределах горизонта: период, заходящий за
   // горизонт («на следующий месяц»), — честный unknown, а не усечённое окно
   if (

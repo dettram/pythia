@@ -21,6 +21,7 @@ import {
   isContextVerb,
   isDomainWord,
   isFillerWord,
+  isPeriodWord,
   isStopWord,
   isTopicBoundary,
   isVerbLike,
@@ -339,11 +340,11 @@ const COUNTRY_ADJECTIVES: ReadonlyArray<{ forms: string[]; kind: EntityKind; val
   { forms: ['французск'], kind: 'economy', value: 'FRA' },
   { forms: ['немецк'], kind: 'economy', value: 'DEU' },
   { forms: ['польск'], kind: 'economy', value: 'POL' },
-  { forms: ['итальянск'], kind: 'economy', value: 'ITA' },
+  { forms: ['итальянск', 'итальянц'], kind: 'economy', value: 'ITA' },
   { forms: ['испанск'], kind: 'economy', value: 'ESP' },
   { forms: ['британск'], kind: 'economy', value: 'GBR' },
   { forms: ['американск'], kind: 'economy', value: 'USA' },
-  { forms: ['японск'], kind: 'economy', value: 'JPN' },
+  { forms: ['японск', 'японц'], kind: 'economy', value: 'JPN' },
   { forms: ['китайск'], kind: 'economy', value: 'CHN' },
   { forms: ['индийск'], kind: 'economy', value: 'IND' },
   { forms: ['украинск'], kind: 'economy', value: 'UKR' },
@@ -940,6 +941,7 @@ export function detectUnknownEntity(
       consumed[token.index] === true ||
       isStopWord(token.word) ||
       isDomainWord(token.word) ||
+      isPeriodWord(token.word) ||
       GREETING_WORDS.has(token.word) ||
       // Слово с глагольным окончанием, глагол-связка и наполнитель —
       // не сущность, даже после предлога места (седьмой круг). Голая

@@ -2,6 +2,13 @@ packages:
   - apps/*
   - packages/*
 
+# Исправления транзитивных зависимостей по алертам Dependabot (16.12.2026):
+# Apollo тянет уязвимые версии в основных диапазонах; правим точечно.
+overrides:
+  '@graphql-tools/utils@<12.0.2': 12.1.0
+  make-fetch-happen@<16: 16.0.2
+  uuid@<11.1.1: 11.1.1
+
 permissions:
   '@apollo/client':
     build: true

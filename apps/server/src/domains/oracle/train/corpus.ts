@@ -853,7 +853,14 @@ export function generateCorpus(options: CorpusOptions): CorpusResult {
     seen.add(key)
     counter += 1
     if (counter % 20 === 0) {
-      item.q = withTypo(item.q, rng)
+      const typo = withTypo(item.q, rng)
+      // Тема ленты должна остаться в вопросе буквально: рамка хранит имя темы,
+      // а поиск идёт по нему (опечатка в самом слове темы допустима, но тогда
+      // тест совпадения темы её не видит — оставляем вопрос без этой опечатки).
+      const topics = item.want?.entities?.topic ?? []
+      if (topics.every((topic) => typo.includes(topic))) {
+        item.q = typo
+      }
     }
     item.id = `${options.seed}-${String(items.length + 1).padStart(6, '0')}`
     items.push(item)

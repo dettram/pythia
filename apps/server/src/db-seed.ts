@@ -230,7 +230,10 @@ const seedQuakes = db.transaction(() => {
         id: `ci-quake-${seq}`,
         mag,
         place: `${place} region`,
-        time: new Date(now.getTime() - day * DAY_MS + placeIndex * HOUR_MS).toISOString(),
+        // Все сидовые события — в прошлом: «+ placeIndex * HOUR» при UTC ≥ 20:00
+        // заводило событие на завтра (домен его считал, оракул честно резал
+        // верхней границей «сегодня» — smoke расходился на 1).
+        time: new Date(now.getTime() - day * DAY_MS - placeIndex * HOUR_MS).toISOString(),
         updated: nowIso,
         sig: Math.round(mag * 100),
         url: `https://example.com/quake/${seq}`,

@@ -7,7 +7,7 @@
 
 **Оракул над данными.** 17 открытых источников, один GraphQL-шлюз и детерминированный движок «вопрос → число».
 
-[![CI](https://github.com/dettram/pythia/actions/workflows/ci.yml/badge.svg)](https://github.com/dettram/pythia/actions/workflows/ci.yml)
+[![CI](https://github.com/theta-oracle/pythia/actions/workflows/ci.yml/badge.svg)](https://github.com/theta-oracle/pythia/actions/workflows/ci.yml)
 [![Лицензия](https://img.shields.io/badge/лицензия-MIT-2C4BB5)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%E2%89%A522-192029?logoColor=white)](package.json)
 [![Apollo Federation](https://img.shields.io/badge/Apollo-Federation-2C4BB5)](https://www.apollographql.com/docs/federation/)

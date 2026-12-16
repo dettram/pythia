@@ -9,7 +9,10 @@ from __future__ import annotations
 import os
 import pathlib
 
-_BASE = pathlib.Path(r"D:\femida")
+_home = os.environ.get("FEMIDA_HOME")
+if not _home:
+    raise SystemExit("FEMIDA_HOME is not set: point it at the artifact directory (hf-cache, tmp).")
+_BASE = pathlib.Path(_home)
 os.environ.setdefault("HF_HOME", str(_BASE / "hf-cache"))
 os.environ.setdefault("TORCH_HOME", str(_BASE / "hf-cache" / "torch"))
 os.environ.setdefault("TEMP", str(_BASE / "tmp"))

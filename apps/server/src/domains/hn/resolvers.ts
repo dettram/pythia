@@ -30,18 +30,28 @@ export function dayWindowStart(nowMs: number, days: number): string {
   return `${new Date(nowMs - (days - 1) * DAY_MS).toISOString().slice(0, 10)}T00:00:00Z`
 }
 
-/** Новые истории по дням UTC: диапазон по idx_hn_created_at, группировка за один проход. */
+/** Верхняя граница окна — конец сегодняшнего дня UTC: '2026-12-16~'. */
+export function dayWindowEnd(nowMs: number): string {
+  return `${new Date(nowMs).toISOString().slice(0, 10)}~`
+}
+
+/**
+ * Новые истории по дням UTC: диапазон по idx_hn_created_at, группировка за
+ * один проход. Верхняя граница — сегодняшний день UTC, как у движка
+ * (`lastDays`): будущая метка (битые часы источника, сид) в тренд не идёт,
+ * и сумма по дням совпадает со счётом окна oracle (гонка смоука, 16.12).
+ */
 export function hnStoriesByDay(nowMs: number, days?: number | null): HnDayCountRow[] {
   const depth = clampTrendDays(days)
   return getDb()
     .prepare(
       `SELECT substr(created_at, 1, 10) AS day, count(*) AS stories
        FROM hn_stories
-       WHERE created_at >= ?
+       WHERE created_at >= ? AND created_at <= ?
        GROUP BY day
        ORDER BY day ASC`,
     )
-    .all(dayWindowStart(nowMs, depth)) as HnDayCountRow[]
+    .all(dayWindowStart(nowMs, depth), dayWindowEnd(nowMs)) as HnDayCountRow[]
 }
 
 export interface HnStoryFilter {

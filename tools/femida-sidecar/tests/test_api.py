@@ -47,6 +47,8 @@ def test_embed_rejects_limits(client: TestClient) -> None:
 
 
 def test_embed_returns_vectors(client: TestClient) -> None:
+    if not client.get("/health").json()["embed"]:
+        pytest.skip("embedder unavailable: model is not cached (offline CI)")
     body = client.post(
         "/embed", json={"texts": ["грязь в воздухе"], "role": "query"}
     ).json()

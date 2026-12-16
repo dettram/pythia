@@ -100,8 +100,8 @@ def analyze(request: AnalyzeRequest) -> Response:
 
 @app.post("/embed")
 def embed(request: EmbedRequest) -> Response:
-    if not embed_engine.available():
-        raise HTTPException(status_code=503, detail="embedder is not loaded")
+    # Сначала границы запроса (422), затем готовность модели (503): тесты
+    # границ работают и без кэша модели, как в CI.
     if len(request.texts) > EMBED_MAX_TEXTS:
         raise HTTPException(
             status_code=422,
@@ -113,5 +113,7 @@ def embed(request: EmbedRequest) -> Response:
                 status_code=422,
                 detail=f"text longer than {EMBED_MAX_CHARS} characters",
             )
+    if not embed_engine.available():
+        raise HTTPException(status_code=503, detail="embedder is not loaded")
     vectors = embed_engine.embed(request.texts, request.role)
     return _json_response({"model": MODEL_NAME, "vectors": vectors})

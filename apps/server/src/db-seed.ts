@@ -150,6 +150,9 @@ const seedHn = db.transaction(() => {
   for (let day = 7; day >= 0; day -= 1) {
     for (let slot = 0; slot < 6; slot += 1) {
       id += 1
+      // Метки — в прошлое от «сейчас» (как у остальных рядов сида): «сейчас +
+      // 10 часов» после полудня UTC писал бы историй завтрашнего дня, и тренд
+      // по дням (только нижняя граница) расходился с окном oracle на 1 (16.12).
       insertStory.run({
         id,
         title: `${HN_TITLES[slot % HN_TITLES.length]} (${id})`,
@@ -157,7 +160,7 @@ const seedHn = db.transaction(() => {
         url: `https://example.com/${id}`,
         points: 40 + ((day * 7 + slot * 13) % 180),
         comments: 5 + ((day + slot * 3) % 60),
-        createdAt: new Date(now.getTime() - day * DAY_MS + slot * 2 * HOUR_MS).toISOString(),
+        createdAt: new Date(now.getTime() - day * DAY_MS - slot * 2 * HOUR_MS).toISOString(),
         upsertedAt: nowIso,
       })
     }

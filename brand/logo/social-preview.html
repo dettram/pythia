@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <title>Pythia — карточка репозитория</title>
+    <style>
+      @font-face {
+        font-family: 'Golos Text';
+        src: url('../../apps/web/public/fonts/golos-text-cyrillic.woff2') format('woff2');
+        font-weight: 400 900;
+        font-display: block;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 1280px;
+        height: 640px;
+        overflow: hidden;
+        background: #1a1d20;
+        color: #e8e8e8;
+        font-family: 'Golos Text', system-ui, sans-serif;
+      }
+      .card {
+        position: relative;
+        box-sizing: border-box;
+        width: 1280px;
+        height: 640px;
+        padding: 88px 96px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+      /* «Импульс от точки»: кольца от точки теты уходят за содержимое. */
+      .pulse {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        pointer-events: none;
+      }
+      .pulse span {
+        position: absolute;
+        left: 456px;
+        top: 118px;
+        width: 520px;
+        height: 520px;
+        margin: -260px 0 0 -260px;
+        border-radius: 50%;
+        border: 1px solid rgba(45, 75, 181, 0.34);
+      }
+      .pulse span:nth-child(2) {
+        width: 760px;
+        height: 760px;
+        margin: -380px 0 0 -380px;
+        border-color: rgba(45, 75, 181, 0.2);
+      }
+      .pulse span:nth-child(3) {
+        width: 1020px;
+        height: 1020px;
+        margin: -510px 0 0 -510px;
+        border-color: rgba(45, 75, 181, 0.12);
+      }
+      .logo {
+        position: relative;
+        width: 470px;
+        height: 108px;
+      }
+      h1 {
+        position: relative;
+        margin: 0;
+        font-size: 72px;
+        line-height: 1.04;
+        font-weight: 800;
+        letter-spacing: -0.025em;
+        color: #ffffff;
+      }
+      h1 em {
+        font-style: normal;
+        color: #9db5f8;
+      }
+      .lead {
+        position: relative;
+        margin: 22px 0 0;
+        font-size: 27px;
+        line-height: 1.4;
+        font-weight: 500;
+        color: #a8a8a8;
+      }
+      .facts {
+        position: relative;
+        display: flex;
+        gap: 14px;
+      }
+      .facts span {
+        padding: 9px 16px;
+        border: 1px solid rgba(232, 232, 232, 0.14);
+        border-radius: 999px;
+        font-size: 18px;
+        font-weight: 600;
+        color: #c4c4c4;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="pulse"><span></span><span></span><span></span></div>
+      <img class="logo" src="pythia-logo-light.svg" alt="Pythia" />
+      <div>
+        <h1>Оракул <em>над данными</em></h1>
+        <p class="lead">
+          Вопрос обычными словами — ответ числом.<br />Детерминированно, объяснимо, без
+          генерирования текста.
+        </p>
+      </div>
+      <div class="facts">
+        <span>17 источников</span>
+        <span>GraphQL Federation</span>
+        <span>вопрос → число</span>
+        <span>MIT</span>
+      </div>
+    </div>
+  </body>
+</html>

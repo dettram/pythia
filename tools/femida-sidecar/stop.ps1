@@ -1,12 +1,11 @@
 # Femida sidecar stopper: kills the PID from the pid file (fallback: port 4010 owner).
 $ErrorActionPreference = 'SilentlyContinue'
 
-$base = if ($env:FEMIDA_HOME) { $env:FEMIDA_HOME } else { 'D:\femida' }
-$logDir = Join-Path $base 'logs'
-$pidFile = Join-Path $logDir 'sidecar.pid'
+$logDir = if ($env:FEMIDA_HOME) { Join-Path $env:FEMIDA_HOME 'logs' } else { $null }
+$pidFile = if ($logDir) { Join-Path $logDir 'sidecar.pid' } else { $null }
 $stopped = $false
 
-if (Test-Path $pidFile) {
+if ($pidFile -and (Test-Path $pidFile)) {
     $procId = Get-Content $pidFile | Select-Object -First 1
     if ($procId -and (Get-Process -Id $procId)) {
         # /T kills the whole process tree (the venv python.exe is a launcher

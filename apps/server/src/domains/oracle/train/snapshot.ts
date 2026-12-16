@@ -7,9 +7,10 @@
  * базе), проверка целостности и sha256. Замер на одном снимке повторяем:
  * те же наборы и тот же файл дают те же числа.
  *
- * Каталог снимков: FEMIDA_SNAPSHOT_DIR, иначе <FEMIDA_HOME>/snapshots
- * (FEMIDA_HOME по умолчанию D:\femida, как у сайдкара). Готовый снимок
- * можно переиспользовать: FEMIDA_SNAPSHOT=<путь к файлу>.
+ * Каталог снимков: FEMIDA_SNAPSHOT_DIR, иначе <FEMIDA_HOME>/snapshots;
+ * без переменной — ошибка: копия базы весит сотни мегабайт и не должна
+ * молча лечь в репозиторий. Готовый снимок можно переиспользовать:
+ * FEMIDA_SNAPSHOT=<путь к файлу>.
  */
 import { createHash } from 'node:crypto'
 import { createReadStream, existsSync, mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs'
@@ -35,7 +36,12 @@ export function defaultSnapshotDir(): string {
   if (process.env.FEMIDA_SNAPSHOT_DIR) {
     return resolve(process.env.FEMIDA_SNAPSHOT_DIR)
   }
-  const home = process.env.FEMIDA_HOME ?? 'D:\\femida'
+  const home = process.env.FEMIDA_HOME
+  if (!home) {
+    throw new Error(
+      'не задан FEMIDA_SNAPSHOT_DIR или FEMIDA_HOME — куда класть снимок базы (сотни МБ, не в репозиторий)',
+    )
+  }
   return join(resolve(home), 'snapshots')
 }
 

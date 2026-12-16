@@ -4,7 +4,11 @@
 $ErrorActionPreference = 'Stop'
 
 $workdir = $PSScriptRoot
-$base = if ($env:FEMIDA_HOME) { $env:FEMIDA_HOME } else { 'D:\femida' }
+if (-not $env:FEMIDA_HOME) {
+    Write-Output 'FEMIDA_HOME is not set: point it at a directory outside the repo for venv, caches and logs.'
+    exit 1
+}
+$base = $env:FEMIDA_HOME
 $logDir = Join-Path $base 'logs'
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 New-Item -ItemType Directory -Force -Path (Join-Path $base 'tmp') | Out-Null

@@ -15,13 +15,13 @@ jobs:
     # × города × чанки истории) — потолок джоба с запасом.
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Версия pnpm — из поля packageManager в package.json: действие читает
       # её само, явный input рядом с полем даёт конфликт версий.
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
@@ -111,7 +111,7 @@ jobs:
 
       - name: Результаты smoke-проверок
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: smoke-results
           path: |
@@ -120,13 +120,35 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # Морфологический сайдкар (tools/femida-sidecar): pytest без сети.
+  # Модель e5 в CI не скачивается — тесты эмбеддингов пропускаются (skip),
+  # морфология и API проверяются.
+  sidecar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Зависимости сайдкара
+        run: uv sync --project tools/femida-sidecar --group test
+
+      - name: Тесты сайдкара
+        run: uv run --project tools/femida-sidecar --no-sync pytest -q tools/femida-sidecar/tests
+        env:
+          HF_HUB_OFFLINE: '1'
+          TRANSFORMERS_OFFLINE: '1'
+
   # Образ из Dockerfile собирается и ядро из него отвечает на /health:
   # docker compose развёртывает те же две стадии (runtime и web).
   docker:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Образ сервера (стадия runtime)
         run: docker build --target runtime -t pythia-runtime:${{ github.sha }} .

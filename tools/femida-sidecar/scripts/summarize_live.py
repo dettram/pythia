@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import json
 import math
+import os
+import tempfile
 from pathlib import Path
 
-TMP = Path(r"D:\femida\tmp")
+TMP = Path(os.environ.get("TMP") or os.environ.get("TEMP") or tempfile.gettempdir())
 
 analyze = json.loads((TMP / "analyze-final.json").read_text(encoding="utf-8"))
 print("=== /analyze: token count per phrase, key tokens ===")

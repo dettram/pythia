@@ -40,10 +40,10 @@
 
 ## Установка
 
-Нужны Python 3.12 и [uv](https://docs.astral.sh/uv/). Тяжёлые артефакты — виртуальное окружение, кэши, журнал — складываются в каталог `$FEMIDA_HOME` (скрипты запуска по умолчанию используют `D:\femida`).
+Нужны Python 3.12 и [uv](https://docs.astral.sh/uv/). Тяжёлые артефакты — виртуальное окружение, кэши, журнал — складываются в каталог `$FEMIDA_HOME` (переменная обязательна: `start.ps1` без неё не стартует, каталог должен быть вне репозитория).
 
 ```powershell
-$env:FEMIDA_HOME = 'D:\femida'   # или любой другой каталог
+$env:FEMIDA_HOME = "$env:LOCALAPPDATA\femida"   # каталог вне репозитория: venv, кэши, журналы
 $env:UV_PROJECT_ENVIRONMENT = "$env:FEMIDA_HOME\venv"
 $env:UV_CACHE_DIR = "$env:FEMIDA_HOME\uv-cache"
 uv sync --project tools\femida-sidecar

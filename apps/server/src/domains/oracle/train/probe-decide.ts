@@ -1,37 +1,29 @@
-// Разбор решений по промахам калибровки: что выбрали и в каком режиме.
+// Временный зонд: подробности decision для вопросов из файла.
+import { readFileSync } from 'node:fs'
 import { decide } from '../decide/decide.js'
 import { passGates } from '../decide/gates.js'
 
-const QUESTIONS = [
-  'в каком городе сейчас воздух чище — в Вильнюсе или в Риге?',
-  'где сейчас воздух чище — в минске или в варшаве',
-  'щас холодно в варшаве?',
-  'как холодно было вчера ночью в Вильнюсе',
-  'Завтра в Вене тепло будет?',
-  'На выходных в Вене тепло будет?',
-  'средняя продолжительность жизни в Испании какая',
-  'В каком городе неделя в среднем выдалась теплее всего?',
-  'в каком городе за неделю было теплее всего',
-  'Где сейчас воздух грязнее всего?',
-  'какой раздел Википедии читают больше всех',
-  'Какая сейчас доля атома в британской генерации?',
-  'сколько щас свободных мест на станциях велопроката в Осло',
-  'интернет в Украине за два года охватил больше людей?',
-  'сколько максимум осадков за день выпадало в Москве за неделю?',
-  'Какая статья Английской Википедии читается больше всех за неделю?',
-  'когда за последние дни электричество было самое чистое',
-  'когда лучше стирку запустить, чтобы электричество чище было',
-]
-
-for (const q of QUESTIONS) {
-  const decided = decide(q)
-  const gate = passGates(decided)
-  console.log(`\n${q}`)
+const file = process.argv[2] ?? ''
+for (const q of readFileSync(file, 'utf8').split('\n').filter(Boolean)) {
+  const d = decide(q)
+  const g = passGates(d)
+  console.log(`\n[${g.outcome}] ${q}`)
   console.log(
-    `  metric=${decided.metric.choice} agg=${decided.aggregate.choice} period=${JSON.stringify(decided.namedPeriod)} side=${decided.side} rank=${decided.rank.p} compare=${decided.compare.p} mode=${decided.mode} outcome=${gate.outcome}`,
+    `  metric=${d.metric.choice} agg=${d.aggregate.choice} mode=${d.mode} period=${JSON.stringify(d.namedPeriod)}`,
   )
-  console.log(`  entities=${JSON.stringify(decided.entities)}`)
+  console.log(`  entities=${JSON.stringify(d.entities)} labels=${JSON.stringify(d.entityLabels)}`)
+  console.log(`  kindHints=${JSON.stringify(d.kindHints.map((h) => h.kinds))}`)
   console.log(
-    `  frame=${gate.frame == null ? '—' : `${gate.frame.metric} · ${gate.frame.aggregate} · ${JSON.stringify(gate.frame.period)} · ${gate.frame.mode}`}`,
+    `  unexplained=${JSON.stringify(d.unexplainedContent)} outOfScope=${JSON.stringify(d.outOfScope)}`,
   )
+  console.log(
+    `  уровни: ${JSON.stringify(
+      d.levels
+        .filter((l) => l.score > 0)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 5)
+        .map((l) => `${l.id}:${l.score.toFixed(1)}`),
+    )}`,
+  )
+  if (g.reason) console.log(`  reason=${g.reason}`)
 }

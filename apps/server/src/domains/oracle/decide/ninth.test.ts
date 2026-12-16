@@ -145,17 +145,19 @@ describe('девятый круг: близнецы — причина и раз
 })
 
 describe('девятый круг: сравнение и рейтинг — режимы', () => {
-  it('«безработица выше — в Польше или в Литве» — сравнение двух стран', () => {
+  it('«безработица выше — в Польше или в Литве» — победитель рангом по максимуму (ADR-018)', () => {
     const frame = frameFull('безработица выше — в Польше или в Литве')
     expect(frame?.metric).toBe('eurostat.unemployment')
-    expect(frame?.mode).toBe('compare')
+    expect(frame?.mode).toBe('rank')
+    expect(frame?.aggregate).toBe('max')
     expect(frame?.entities.economy).toEqual(['POL', 'LTU'])
   })
 
-  it('«население — где больше: в Польше или в Литве» — сравнение', () => {
+  it('«население — где больше: в Польше или в Литве» — победитель рангом по максимуму (ADR-018)', () => {
     const frame = frameFull('население — где больше: в Польше или в Литве')
     expect(frame?.metric).toBe('macro.population')
-    expect(frame?.mode).toBe('compare')
+    expect(frame?.mode).toBe('rank')
+    expect(frame?.aggregate).toBe('max')
   })
 })
 

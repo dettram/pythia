@@ -324,7 +324,7 @@ const COMPARATIVE_EXACT: ReadonlySet<string> = new Set([
   'главнее',
   'жирнее',
 ])
-function isComparativeWord(word: string): boolean {
+export function isComparativeWord(word: string): boolean {
   return (
     COMPARATIVE_EXACT.has(word) ||
     (word.length >= 6 && (word.endsWith('ее') || word.endsWith('ей'))) ||
@@ -1709,6 +1709,27 @@ export function decide(
       owidRankSwap = true
     }
   }
+  // «Доля атома в британской генерации» (A019; решение владельца 16.12,
+  // ADR-018): слова генерации при атоме и названной Британии — топливная
+  // доля Британии (energy.fuel_share, топливо «атом»), не owid по странам.
+  // Британия здесь — контекст единственного ряда, а не сущность-страна
+  // рамки: экономика GBR снимается, топливо добавляется.
+  if (
+    metric.choice === 'owid.nuclear_share' &&
+    inGridWord &&
+    (groupedEntities.economy ?? []).includes('GBR') &&
+    findMetric('energy.fuel_share') != null
+  ) {
+    metric = { ...metric, choice: 'energy.fuel_share' }
+    groupedEntities.fuel = ['nuclear']
+    delete groupedEntities.economy
+    for (let index = entityLabels.length - 1; index >= 0; index -= 1) {
+      if (entityLabels[index]?.kind === 'economy') {
+        entityLabels.splice(index, 1)
+      }
+    }
+    familySwapped = true
+  }
   // «Рост ВВП» по Евростату — только со словом роста; иначе уровень ВБ
   // (финальное решение — после family-swap, см. ниже).
   if (growthWord && metric.choice === 'macro.gdp' && findMetric('eurostat.gdp_growth') != null) {
@@ -2341,13 +2362,13 @@ export function decide(
     ) {
       return 'value'
     }
-    // Сравнительная степень + пара сущностей одного вида — сравнение, даже
-    // без слова-маркера («где теплее: в Минске или в Варшаве», «у кого
-    // безработица выше — в Испании или Греции», «чё сильнее — фунт или
-    // евро») — и старше ранга: пара с «или» сравнивается, а не ранжируется
-    // (ров 3, калибровка).
+    // Сравнительная степень + пара сущностей одного вида. Показатели, у
+    // которых сравнение — собственное действие (валюты, топливо: supports
+    // compare), отвечают сравнением. У остальных владелец решил 16.12 (ADR-018):
+    // «где теплее» — вопрос о победителе, ответ — ранг по максимуму за окно,
+    // а не значения пары.
     if (sameKindPair && question.tokens.some((token) => isComparativeWord(token.word))) {
-      return 'compare'
+      return descriptor.supports.includes('compare') ? 'compare' : 'rank'
     }
     // Слова рода обязательны для ранжирования: «какая валюта…», «у кого…» —
     // либо подсказка вида совпала с показателем, либо сущности уже названы.
@@ -2893,8 +2914,21 @@ export function decide(
       const next = question.tokens[index + 1]?.word ?? ''
       return !/^\d+$/.test(next) && !DURATION_STEMS.some((stem) => next.startsWith(stem))
     })
-    if (latestWord && descriptor.records != null && supports('top') && effective.length === 0) {
-      return { choice: 'top', confidence: WEIGHTS.aggregateExplicit, explicit: true }
+    if (latestWord && effective.length === 0) {
+      // Свежайшее значение — ряд с last (магнитуда, числовые показатели):
+      // ADR-018, «в последний раз / последнее» — last, не запись-голова (у
+      // магнитуды голова списка — сильнейшее, а не последнее). Записи без
+      // last (ленты новостей) и множественное «последние семь дней» (число
+      // прописью не цифра) остаются при прежнем `top`.
+      const latestSingular = question.tokens.some((token) =>
+        /^последн(ий|ее|яя|юю|ей|его|ем)$/.test(token.word),
+      )
+      if (latestSingular && supports('last')) {
+        return { choice: 'last', confidence: WEIGHTS.aggregateExplicit, explicit: true }
+      }
+      if (descriptor.records != null && supports('top')) {
+        return { choice: 'top', confidence: WEIGHTS.aggregateExplicit, explicit: true }
+      }
     }
     // «Самый результативный матч» — запись: превосходная степень без слова
     // действия над рядом с записями отвечает головой списка — названием и
@@ -2940,6 +2974,20 @@ export function decide(
     // Период «сейчас» — последнее значение показателя: голый вопрос и «на
     // текущий момент» читаются как «сколько сейчас», не среднее за историю.
     if (namedPeriod?.kind === 'now' && supports('last')) {
+      return { choice: 'last', confidence: WEIGHTS.aggregateDefault, explicit: false }
+    }
+    // «За последний месяц» (единственное «последн…» в окне) без явного
+    // действия вопроса — свежайшее значение, не среднее за окно (ADR-018,
+    // решение владельца 16.12). Явное «сколько / в среднем / самый…» старше:
+    // effective тогда не пуст; счётное слово «сколько» проверяется отдельно —
+    // счётным рядам («сколько просмотров за последний день») остаётся счёт.
+    // Множественное «за последние 7 дней» — окно, не эта ветка.
+    if (
+      effective.length === 0 &&
+      !scan.hits.some((hit) => hit.aggregate === 'count') &&
+      supports('last') &&
+      question.tokens.some((token) => /^последн(ий|ее|яя|юю|ей|его|ем)$/.test(token.word))
+    ) {
       return { choice: 'last', confidence: WEIGHTS.aggregateDefault, explicit: false }
     }
     // Действие по умолчанию зависит от периода: назван период в несколько
@@ -3129,6 +3177,57 @@ export function decide(
         }) || question.tokens.some((token) => token.word.startsWith('главн'))
       if (changeHit && descriptor.supports.includes('change')) {
         choice = 'change'
+      } else if (
+        // Пара с сравнительной степенью — победитель рангом (ADR-018):
+        // счётное/накапливаемое — счёт окна, «холоднее / слабее / чище /
+        // дешевле / меньше» — минимум, прочие — максимум. Сравнение-действие
+        // (валюты, топливо) сюда не доходит: там режим compare.
+        sameKindPair &&
+        question.tokens.some((token) => isComparativeWord(token.word)) &&
+        !descriptor.supports.includes('compare')
+      ) {
+        const pairDown = question.tokens.some((token) =>
+          [
+            'меньше',
+            'короче',
+            'ниже',
+            'дешевле',
+            'холоднее',
+            'слабее',
+            'медленнее',
+            'чище',
+            'спокойнее',
+          ].includes(token.word),
+        )
+        // Голый вопрос пары у нечасового ряда — окно описателя (годовые ряды
+        // — два года, накопления — неделя), как было у сравнения значениями:
+        // «сейчас» у них сводится к диапазону, а семидневный блок ранга ниже
+        // ставил неделю даже годовому ряду.
+        if (bare && (descriptor as { granularity?: string }).granularity !== 'hour') {
+          period = descriptor.defaultPeriod
+          namedPeriod = null
+        }
+        // Явное «в среднем» («где за неделю было в среднем теплее») — ранг
+        // по средней за окно, не по экстремуму: явное действие старше.
+        const keepExplicitAvg = aggregate.explicit && aggregate.choice === 'avg'
+        if (
+          !keepExplicitAvg &&
+          (descriptor.accumulate === true || descriptor.defaultAggregate === 'count') &&
+          descriptor.supports.includes('count')
+        ) {
+          choice = 'count'
+          // Счёт окна: «сейчас» для накапливаемого ряда — окно описателя
+          // (неделя просмотров), как у ранга по счёту (ADR-015).
+          if (period.kind === 'now') {
+            period = descriptor.defaultPeriod
+          }
+        } else if (!keepExplicitAvg && pairDown && descriptor.supports.includes('min')) {
+          choice = 'min'
+        } else if (!keepExplicitAvg && !pairDown && descriptor.supports.includes('max')) {
+          choice = 'max'
+        } else if (!keepExplicitAvg && descriptor.supports.includes('count')) {
+          choice = 'count'
+        }
       } else if (
         rankPhrase &&
         (!aggregate.explicit || choice === 'last') &&

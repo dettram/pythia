@@ -33,11 +33,11 @@ describe('17.А периоды и рейтинг по счёту', () => {
 })
 
 describe('17.Б сравнение и направление', () => {
-  it('«где воздух чище — в Минске или в Варшаве» — сравнение, не change', () => {
+  it('«где воздух чище — в Минске или в Варшаве» — победитель рангом (ADR-018), не change', () => {
     const frame = frameFull('где сейчас воздух чище — в минске или в варшаве')
     expect(frame?.metric).toBe('air.aqi')
-    expect(frame?.aggregate).toBe('last')
-    expect(frame?.mode).toBe('compare')
+    expect(frame?.aggregate).toBe('min')
+    expect(frame?.mode).toBe('rank')
   })
 
   it('«усилился / охватил» — изменение вверх', () => {

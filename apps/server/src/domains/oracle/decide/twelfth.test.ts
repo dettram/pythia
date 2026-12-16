@@ -132,8 +132,14 @@ describe('12.C Евростат и повседневные слова', () => {
     expect(frameFull('наблюдения за неделю')?.metric).toBe('meta.insights')
   })
 
-  it('«буря» — ветер архива, не индекс Kp', () => {
-    expect(frameFull('самая сильная буря за неделю')?.metric).toBe('weather.wind')
+  it('«буря» без уточнения — уточнение с двумя вариантами (ADR-018), не только ветер', () => {
+    const gate = passGates(decide('самая сильная буря за неделю'))
+    expect(gate.outcome).toBe('clarify')
+    expect(gate.alternatives.map((item) => item.frame.metric).sort()).toEqual([
+      'space.kp_index',
+      'weather.wind',
+    ])
+    expect(frameFull('магнитная буря сегодня')?.metric).toBe('space.kp_index')
   })
 
   it('«чистая энергия» — углеродоёмкость факт; «активность солнца завтра» — УФ', () => {

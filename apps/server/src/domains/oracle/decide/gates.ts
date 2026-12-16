@@ -23,7 +23,7 @@ import {
   type Frame,
   type MetricDescriptor,
 } from '../catalog.js'
-import { UNDERSTOOD_AGGREGATE, type Decided } from './decide.js'
+import { isComparativeWord, UNDERSTOOD_AGGREGATE, type Decided } from './decide.js'
 import { GREETING_WORDS, isDomainWord, isStopWord } from './dicts.js'
 import { labelKeysOf } from './entities.js'
 import { matchesMetricWord, metricWordLevel, NOT_MENTIONED, periodSideOf } from './evidence.js'
@@ -545,9 +545,12 @@ export function passGates(decided: Decided): GateResult {
   // Русскоязычная вики — только русская (микро-круг 2). Сравнение пары
   // проектов не сужается: «что популярнее — английская Википедия или
   // русская?» — обе сущности названы для сравнения (ров 3, калибровка).
+  // Пара с сравнительной степенью теперь ранг-победитель (ADR-018), а не
+  // сравнение, — сужение не действует и на неё.
   if (
     (airWord('русскоязычн') || airWord('русскую') || airWord('русская')) &&
-    decided.mode !== 'compare'
+    decided.mode !== 'compare' &&
+    !decided.question.tokens.some((token) => isComparativeWord(token.word))
   ) {
     const projects = decided.entities.project ?? []
     if (projects.includes('ru.wikipedia') && projects.includes('en.wikipedia')) {
@@ -686,6 +689,39 @@ export function passGates(decided: Decided): GateResult {
     return { outcome: 'none', frame: null, reason: null, known: [], alternatives: [], understood }
   }
   const frame = decided.bestFrame()
+  // Буря / шторм без различающего слова — уточнение с двумя вариантами
+  // (G18; решение владельца 16.12, ADR-018): «самая сильная буря» — это
+  // геомагнитная (индекс Kp) или атмосферная (скорость ветра)? Оба
+  // показателя зовут бурю своими словами; «магнитная / геомагнитная /
+  // солнечная» — Kp, «ветер / порывы» — ветер архива или прогноза.
+  if (
+    (airWord('бур') || airWord('шторм')) &&
+    !airWord('магнитн') &&
+    !airWord('геомагнитн') &&
+    !airWord('солнечн') &&
+    !airWord('ветр') &&
+    !airWord('порыв') &&
+    ['weather.wind', 'forecast.wind_gusts', 'space.kp_index'].includes(descriptor.id)
+  ) {
+    const alternatives: GateAlternative[] = []
+    for (const id of ['space.kp_index', 'weather.wind']) {
+      const variant = findMetric(id)
+      const variantFrame = decided.frameForMetric(id)
+      if (variant != null && variantFrame != null) {
+        alternatives.push({ axis: 'metric', label: variant.label, frame: variantFrame })
+      }
+    }
+    if (alternatives.length === 2) {
+      return {
+        outcome: 'clarify',
+        frame,
+        reason: 'буря — магнитная (индекс Kp) или ветер (скорость ветра)?',
+        known: [],
+        alternatives,
+        understood,
+      }
+    }
+  }
   // Ряды-накопления без слова действия за период — сумма, не среднее
   // (12 круг): «просмотры википедии за 10 дней». Списка имён нет: ряд
   // объявляет accumulate в описателе (ADR-015).

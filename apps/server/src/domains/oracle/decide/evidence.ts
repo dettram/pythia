@@ -556,12 +556,24 @@ export function metricDistribution(question: Question, options: ScoreOptions): D
     options.periodSide === 'any' &&
     rivalStrong != null &&
     isForecastId(top.id) !== isForecastId(rivalStrong.id)
+  // Названное действие различает кандидатов, когда его умеет победитель,
+  // а соперник — нет (техдолг №34, ADR-017): «сколько праздников» — счёт,
+  // и слово действия сильнее равных свидетелей имени. Если действие умеет
+  // только соперник, уточнение остаётся: победитель всё равно не ответит
+  // названным действием. Порог 0,75 остаётся для пар, где действие умеют
+  // оба или никто, — зависимость от размера каталога у порога исчезает.
+  const actionDecides =
+    rivalStrong != null &&
+    options.askedAggregate != null &&
+    supportsAggregate(top.id, options.askedAggregate) &&
+    !supportsAggregate(rivalStrong.id, options.askedAggregate)
   const strongTie =
     topLevels != null &&
     topLevels.level === 1 &&
     rivalStrong != null &&
     rivalStrong.score >= topLevels.score * 0.75 &&
-    !forecastPair
+    !forecastPair &&
+    !actionDecides
 
   return {
     probabilities,

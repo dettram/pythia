@@ -99,6 +99,10 @@ describe('rateLimiter', () => {
   it('в production заголовок X-Bypass-RateLimit лимит не снимает', () => {
     const previous = process.env.NODE_ENV
     process.env.NODE_ENV = 'production'
+    // Часы заморожены: ведро пополняется на 200 токенов в секунду, и без
+    // заморозки пауза ≥5 мс между вызовами успевала вернуть один токен —
+    // проверка «одного следующего запроса» иногда проходила (флейк CI).
+    vi.useFakeTimers()
     try {
       const ip = '10.7.0.8'
       exhaustBucket(ip)
@@ -106,6 +110,7 @@ describe('rateLimiter', () => {
       rateLimiter(makeReq(ip, { 'x-bypass-ratelimit': '1' }), attempt.res, makeNext())
       expect(attempt.mock.statusCode).toBe(429)
     } finally {
+      vi.useRealTimers()
       if (previous === undefined) {
         delete process.env.NODE_ENV
       } else {

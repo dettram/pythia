@@ -818,14 +818,17 @@ async function runOracleCrossCheck() {
     'src-spaceweather':
       'SELECT (SELECT count(*) FROM kp_index) + (SELECT count(*) FROM solar_wind) AS c',
   }
-  let recordsExpect = 0
-  for (const row of sourceRows) {
-    const sql = counterSql[row.id]
-    if (sql != null) {
-      recordsExpect += db.prepare(sql).get().c
+  const recordsExpectOf = () => {
+    let total = 0
+    for (const row of sourceRows) {
+      const sql = counterSql[row.id]
+      if (sql != null) {
+        total += db.prepare(sql).get().c
+      }
     }
+    return total
   }
-  db.close()
+  const recordsExpect = recordsExpectOf()
 
   const pairs = [
     {
@@ -897,6 +900,12 @@ async function runOracleCrossCheck() {
           entities: {},
           mode: 'VALUE',
         }),
+      // Живой сборщик может вставить событие/наблюдение между доменным
+      // запросом и вопросом оракулу: сверяем и с повтором после ответа.
+      refetch: async () => {
+        const fresh = await fetchRefs()
+        return fresh.hn7.reduce((sum, row) => sum + row.stories, 0)
+      },
       tol: 0.5,
     },
     {
@@ -910,6 +919,10 @@ async function runOracleCrossCheck() {
           entities: { project: ['en.wikipedia'] },
           mode: 'VALUE',
         }),
+      refetch: async () => {
+        const fresh = await fetchRefs()
+        return fresh.wikiEn7.reduce((sum, row) => sum + row.views, 0)
+      },
       tol: 0.5,
     },
     {
@@ -923,6 +936,10 @@ async function runOracleCrossCheck() {
           entities: { project: ['ru.wikipedia'] },
           mode: 'VALUE',
         }),
+      refetch: async () => {
+        const fresh = await fetchRefs()
+        return fresh.wikiRu7.reduce((sum, row) => sum + row.views, 0)
+      },
       tol: 0.5,
     },
     {
@@ -936,6 +953,7 @@ async function runOracleCrossCheck() {
           entities: { currency: ['EUR', 'USD'] },
           mode: 'VALUE',
         }),
+      refetch: async () => (await fetchRefs()).usdQuote.items[0].rate,
       tol: 0.00005,
     },
     {
@@ -949,6 +967,7 @@ async function runOracleCrossCheck() {
           entities: { currency: ['CHF'] },
           mode: 'VALUE',
         }),
+      refetch: async () => 1 / (await fetchRefs()).chfQuote.items[0].rate,
       tol: 0.00005,
     },
     {
@@ -962,6 +981,11 @@ async function runOracleCrossCheck() {
           entities: { currency: ['CHF'] },
           mode: 'VALUE',
         }),
+      refetch: () => {
+        const rNow = quoteLast(from30, `${day(0)}~`)
+        const rPrev = quoteLast(day(59), `${day(30)}~`)
+        return rNow > 0 && rPrev > 0 ? (rPrev / rNow - 1) * 100 : null
+      },
       tol: 0.051,
     },
     {
@@ -975,6 +999,7 @@ async function runOracleCrossCheck() {
           entities: {},
           mode: 'VALUE',
         }),
+      refetch: async () => recordsExpectOf(),
       tol: 0.5,
     },
     {
@@ -1001,6 +1026,7 @@ async function runOracleCrossCheck() {
           entities: { location: ['minsk'] },
           mode: 'VALUE',
         }),
+      refetch: async () => (await fetchRefs()).weatherLast.items[0].temperature,
       tol: 0.051,
     },
     {
@@ -1014,6 +1040,7 @@ async function runOracleCrossCheck() {
           entities: {},
           mode: 'VALUE',
         }),
+      refetch: async () => (await fetchRefs()).carbonLast.items[0].actual,
       tol: 0.5,
     },
     {
@@ -1027,6 +1054,7 @@ async function runOracleCrossCheck() {
           entities: { location: ['minsk'] },
           mode: 'VALUE',
         }),
+      refetch: async () => (await fetchRefs()).airLast.items[0].europeanAqi,
       tol: 0.5,
     },
   ]
@@ -1070,6 +1098,7 @@ async function runOracleCrossCheck() {
     results.push({ name: pair.name, expect: expected, oracle, tol: pair.tol, ok })
     console.log(`${ok ? 'MATCH  ' : 'MISMATCH'} ${pair.name}: oracle=${oracle}, domain=${expected}`)
   }
+  db.close()
 
   mkdirSync(new URL('../reports/', import.meta.url), { recursive: true })
   writeFileSync(

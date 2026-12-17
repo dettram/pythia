@@ -1079,8 +1079,16 @@ export class BiService {
       throw new BiForbiddenError('SQL-консоль выключена: включите BI_ADHOC_SQL=1')
     }
     this.requireRole(actor, ['owner', 'analyst'], 'SQL-консоль доступна аналитику и владельцу')
-    const started = performance.now()
     const def = this.definition
+    const rowPolicies = (def.policies?.rowPolicies ?? []).filter((policy) =>
+      policy.roles.includes(actor.role),
+    )
+    if (rowPolicies.length > 0) {
+      throw new BiForbiddenError(
+        'SQL-консоль недоступна: для вашей роли действуют строковые RLS-политики — используйте запросы и дашборды с фильтрами',
+      )
+    }
+    const started = performance.now()
     const sourceDef =
       sourceId == null ? def.sources[0] : def.sources.find((source) => source.id === sourceId)
     if (sourceDef == null) {

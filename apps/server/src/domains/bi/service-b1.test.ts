@@ -92,7 +92,7 @@ interface Fixture {
   definition: BiDefinition
 }
 
-function fixture(options: { policies?: boolean; adhocSql?: boolean } = {}): {
+function fixture(options: { policies?: boolean; adhocSql?: boolean; analystRls?: boolean } = {}): {
   service: BiService
   fixture: Fixture
 } {
@@ -100,7 +100,24 @@ function fixture(options: { policies?: boolean; adhocSql?: boolean } = {}): {
   const dbPath = join(dir, 'sales.sqlite')
   createDemoSalesDatabase(dbPath, NOW)
   const base = demoBiRegistry(dbPath)
-  const definition = options.policies === true ? withPolicies(base) : base
+  let definition = options.policies === true ? withPolicies(base) : base
+  if (options.analystRls === true) {
+    definition = {
+      ...definition,
+      policies: {
+        ...definition.policies,
+        rowPolicies: [
+          ...(definition.policies?.rowPolicies ?? []),
+          {
+            id: 'analyst-moscow',
+            dimension: 'region',
+            values: ['moscow'],
+            roles: ['analyst'],
+          },
+        ],
+      },
+    }
+  }
   const registryPath = join(dir, 'registry.json')
   writeFileSync(registryPath, `${JSON.stringify(definition, null, 2)}\n`, 'utf8')
   const metaPath = join(dir, 'bi-meta.sqlite')
@@ -616,6 +633,18 @@ describe('BiService B2/B3: ad-hoc SQL и REST-кэш', () => {
     const star = service.sql('SELECT * FROM sales', ownerActor)
     expect(star.status).toBe('unknown')
     expect(star.reason).toBeTruthy()
+
+    // Если на роль аналитика действует строковая RLS-политика, ad-hoc SQL
+    // закрыт (fail closed), чтобы не обойти фильтрацию строк.
+    const restricted = fixture({ policies: true, adhocSql: true, analystRls: true }).service
+    const restrictedOwner = restricted.setupOwner('owner', 'secret-pass', 'Владелец')
+    const analyst = loginAs(restricted, restrictedOwner.user, 'analyst', 'analyst')
+    expect(() => restricted.sql('SELECT region FROM sales', analyst.actor)).toThrow(
+      BiForbiddenError,
+    )
+    expect(() =>
+      restricted.sql('SELECT region FROM sales', restricted.resolveActor(restrictedOwner.token)),
+    ).not.toThrow()
   })
 
   it('REST-источник читает только материализованный кэш и синхронизируется из сети', async () => {

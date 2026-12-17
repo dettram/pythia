@@ -79,7 +79,7 @@ export function SqlPanel({ catalog }: { catalog: BiCatalog }) {
           SQL-консоль
         </h3>
         <span className="panel__hint">
-          Только SELECT, база только на чтение, без строковых RLS-политик · лимит 100 строк
+          Только SELECT, чтение · ролям с RLS-политиками SQL закрыт · лимит 100 строк
         </span>
       </div>
 

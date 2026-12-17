@@ -41,4 +41,9 @@ export const SUBGRAPHS: SubgraphDefinition[] = [
     url: process.env.FINANCE_GRAPHQL_URL ?? 'http://localhost:4007/graphql',
     healthUrl: process.env.FINANCE_HEALTH_URL ?? 'http://localhost:4007/health',
   },
+  {
+    name: 'bi',
+    url: process.env.BI_GRAPHQL_URL ?? 'http://localhost:4008/graphql',
+    healthUrl: process.env.BI_HEALTH_URL ?? 'http://localhost:4008/health',
+  },
 ]

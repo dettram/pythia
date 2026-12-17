@@ -1119,4 +1119,104 @@ async function runOracleCrossCheck() {
   }
 }
 
+const biSmokeQuery = `
+  query BiSmoke($question: String!) {
+    biCatalog {
+      name
+      metrics {
+        id
+      }
+      dimensions {
+        id
+      }
+    }
+    biAsk(question: $question) {
+      outcome
+      understood
+      reason
+      frame {
+        metric
+        period {
+          kind
+          days
+        }
+        groupBy
+        action
+      }
+      answer {
+        status
+        value
+        rawValue
+        unit
+        detail
+        provenance {
+          sql
+          params
+          lineage
+          owner
+        }
+      }
+    }
+    biQuery(
+      input: {
+        metric: "sales.revenue"
+        period: { kind: LAST_DAYS, days: 30 }
+        filters: [{ dimension: "region", values: ["moscow"] }]
+      }
+    ) {
+      status
+      value
+      rawValue
+      provenance {
+        sql
+        params
+      }
+    }
+  }
+`
+
+async function runBiSmoke() {
+  const question = 'какая выручка в Москве за последние 30 дней?'
+  const data = (await tryOnce(biSmokeQuery, { question }, true)).data
+  const catalog = data?.biCatalog
+  if (
+    catalog == null ||
+    (catalog.metrics?.length ?? 0) < 10 ||
+    (catalog.dimensions?.length ?? 0) < 3
+  ) {
+    console.error('BI SMOKE FAILED: каталог BI пуст или меньше 10 метрик / 3 измерений')
+    process.exit(1)
+  }
+  const ask = data.biAsk
+  const direct = data.biQuery
+  if (
+    ask?.outcome !== 'ANSWER' ||
+    ask.answer?.status !== 'ANSWER' ||
+    ask.frame?.metric !== 'sales.revenue' ||
+    ask.frame?.period?.kind !== 'LAST_DAYS' ||
+    ask.answer?.rawValue == null
+  ) {
+    console.error(`BI SMOKE FAILED: biAsk не ответил по контракту (${JSON.stringify(ask)})`)
+    process.exit(1)
+  }
+  if (
+    direct?.status !== 'ANSWER' ||
+    direct.rawValue == null ||
+    Math.abs(direct.rawValue - ask.answer.rawValue) > 0.01
+  ) {
+    console.error('BI SMOKE FAILED: biQuery и biAsk разошлись по одному показателю')
+    process.exit(1)
+  }
+  const sql = direct.provenance?.sql ?? ''
+  const params = direct.provenance?.params ?? []
+  if (!sql.includes('?') || sql.includes('moscow') || !params.includes('moscow')) {
+    console.error('BI SMOKE FAILED: значение фильтра не связано bind-параметром')
+    process.exit(1)
+  }
+  console.log(
+    `bi smoke: метрик=${catalog.metrics.length}, измерений=${catalog.dimensions.length}, ответ=${ask.answer.value}, sql=${sql}`,
+  )
+}
+
 await runOracleCrossCheck()
+await runBiSmoke()

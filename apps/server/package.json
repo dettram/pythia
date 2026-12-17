@@ -5,7 +5,7 @@
   "type": "module",
   "main": "dist/index.js",
   "scripts": {
-    "dev": "cross-env NODE_OPTIONS=--use-system-ca concurrently -n core,weather,hn,wiki,geo,energy,finance,gateway -c yellow,cyan,magenta,blue,red,brightYellow,brightCyan,green \"tsx watch src/entries/core.ts\" \"tsx watch src/entries/weather.ts\" \"tsx watch src/entries/hn.ts\" \"tsx watch src/entries/wiki.ts\" \"tsx watch src/entries/geo.ts\" \"tsx watch src/entries/energy.ts\" \"tsx watch src/entries/finance.ts\" \"tsx watch src/entries/gateway.ts\"",
+    "dev": "cross-env NODE_OPTIONS=--use-system-ca concurrently -n core,weather,hn,wiki,geo,energy,finance,bi,gateway -c yellow,cyan,magenta,blue,red,brightYellow,brightCyan,brightMagenta,green \"tsx watch src/entries/core.ts\" \"tsx watch src/entries/weather.ts\" \"tsx watch src/entries/hn.ts\" \"tsx watch src/entries/wiki.ts\" \"tsx watch src/entries/geo.ts\" \"tsx watch src/entries/energy.ts\" \"tsx watch src/entries/finance.ts\" \"tsx watch src/entries/bi.ts\" \"tsx watch src/entries/gateway.ts\"",
     "dev:core": "cross-env NODE_OPTIONS=--use-system-ca tsx watch src/entries/core.ts",
     "dev:gateway": "cross-env NODE_OPTIONS=--use-system-ca tsx watch src/entries/gateway.ts",
     "dev:geo": "cross-env NODE_OPTIONS=--use-system-ca tsx watch src/entries/geo.ts",

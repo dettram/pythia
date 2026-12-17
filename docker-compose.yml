@@ -1,4 +1,4 @@
-# Pythia в Docker: девять сервисов из одного образа (роль выбирает команда),
+# Pythia в Docker: десять сервисов из одного образа (роль выбирает команда),
 # статика клиента — отдельный контейнер nginx. Наружу смотрит только веб (nginx);
 # порт шлюза по умолчанию опубликован на loopback — для администратора и проверок.
 #
@@ -41,7 +41,7 @@ x-hardening: &hardening
     - ALL
 
 services:
-  # ── Подграфы (7) ─────────────────────────────────────────────────────────
+  # ── Подграфы (8) ────────────────────────────────────────────────────────
   core:
     build: *node-build
     command: node dist/entries/core.js
@@ -214,6 +214,8 @@ services:
       ENERGY_HEALTH_URL: http://energy:4006/health
       FINANCE_GRAPHQL_URL: http://finance:4007/graphql
       FINANCE_HEALTH_URL: http://finance:4007/health
+      BI_GRAPHQL_URL: http://bi:4008/graphql
+      BI_HEALTH_URL: http://bi:4008/health
       # Защита перед публикацией (описание — в .env.example): пределы документа,
       # интроспекция схемы и токен запуска сбора.
       GATEWAY_MAX_DEPTH: ${GATEWAY_MAX_DEPTH:-10}
@@ -249,6 +251,36 @@ services:
         condition: service_healthy
       finance:
         condition: service_healthy
+      bi:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *default-logging
+    <<: *hardening
+
+  # ── BI-контур (ADR-020/021): семантический слой, вопросы и BI-запросы ──
+  bi:
+    build: *node-build
+    command: node dist/entries/bi.js
+    environment:
+      <<: *common-env
+      PORT: 4008
+      BI_REGISTRY_PATH: ${BI_REGISTRY_PATH:-}
+      # BI не пишет в бизнес-БД Pythia: health-проверка только читает её.
+      PYTHIA_DB_READONLY: '1'
+    volumes:
+      - pythia-data:/data
+    depends_on:
+      core:
+        condition: service_healthy
+    healthcheck:
+      <<: *node-healthcheck
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:4008/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
     restart: unless-stopped
     logging: *default-logging
     <<: *hardening

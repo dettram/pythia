@@ -2,7 +2,7 @@ name: CI
 
 # Облачная проверка на будущее: репозитория на хостинге пока нет, файл готовят
 # к подключению. Шаги те же, что у «pnpm verify», плюс флот в фоне: собранный
-# сервер (шлюз :4000 и подграфы :4001–:4007) и предпросмотр клиента (:4173).
+# сервер (шлюз :4000 и подграфы :4001–:4008) и предпросмотр клиента (:4173).
 on:
   push:
     branches: [main]
@@ -72,6 +72,7 @@ jobs:
           node apps/server/dist/entries/geo.js &
           node apps/server/dist/entries/energy.js &
           node apps/server/dist/entries/finance.js &
+          node apps/server/dist/entries/bi.js &
           node apps/server/dist/entries/gateway.js &
           pnpm --filter @pythia/web exec vite preview --port 4173 --strictPort &
 

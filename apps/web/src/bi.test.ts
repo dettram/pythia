@@ -16,6 +16,7 @@ import {
   canonicalValue,
   cellText,
   changeArrow,
+  changeDirectionWord,
   changeTone,
   clampProgress,
   clearBiToken,
@@ -30,6 +31,7 @@ import {
   emptyDraft,
   filterChipLabel,
   formatChange,
+  goalTargetLabel,
   graphqlErrorMessage,
   isDraftDirty,
   isLocalWidgetId,
@@ -285,11 +287,15 @@ describe('изменение показателя', () => {
     expect(formatChange(0)).toBe('0,0 %')
   })
 
-  it('стрелка и тон с учётом цели', () => {
+  it('стрелка, слово направления и тон с учётом цели', () => {
     expect(changeArrow('up')).toBe('↑')
     expect(changeArrow('down')).toBe('↓')
     expect(changeArrow('flat')).toBe('→')
     expect(changeArrow(null)).toBe('')
+    expect(changeDirectionWord('up')).toBe('рост')
+    expect(changeDirectionWord('down')).toBe('снижение')
+    expect(changeDirectionWord('flat')).toBe('без изменений')
+    expect(changeDirectionWord(null)).toBe('')
     expect(changeTone('up')).toBe('ok')
     expect(changeTone('down')).toBe('danger')
     expect(changeTone('up', 'up')).toBe('ok')
@@ -297,6 +303,15 @@ describe('изменение показателя', () => {
     expect(changeTone('up', 'down')).toBe('danger')
     expect(changeTone('flat')).toBe('muted')
     expect(changeTone(null)).toBe('muted')
+  })
+
+  it('короткая строка цели с единицей показателя', () => {
+    expect(goalTargetLabel(50, 'up', '%')).toBe('Цель: рост до 50 %')
+    expect(goalTargetLabel(100, 'down', 'г CO₂/кВт·ч')).toBe('Цель: снижение до 100 г CO₂/кВт·ч')
+    expect(goalTargetLabel(45, 'up', null)).toBe('Цель: рост до 45')
+    expect(goalTargetLabel(45, null, '')).toBe('Цель: рост до 45')
+    expect(goalTargetLabel(null, 'up', '%')).toBe('')
+    expect(goalTargetLabel(Number.NaN, 'up', '%')).toBe('')
   })
 
   it('прогресс к цели зажат в 0…100', () => {

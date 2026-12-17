@@ -185,33 +185,45 @@ select.bi-input {
   min-width: 180px;
 }
 
+.bi-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 /* ---------- Пульс показателей ---------- */
 
 .bi-pulse {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(184px, 1fr));
+  gap: 10px;
   margin-bottom: 16px;
 }
 
 .bi-pulse__card {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
-  padding: 16px 18px;
+  padding: 12px 14px;
   background: var(--tile);
   border: 1px solid var(--hair);
-  border-radius: 16px;
+  border-radius: 14px;
   box-shadow: var(--lift);
 }
 
 .bi-pulse__label {
   margin: 0;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 1.35;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -219,36 +231,45 @@ select.bi-input {
 .bi-pulse__value {
   margin: 0;
   color: var(--text-max);
-  font-size: 28px;
+  font-size: 23px;
   font-weight: 680;
-  line-height: 1.1;
+  line-height: 1.12;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 
-.bi-pulse__unit {
-  color: var(--text-soft);
-  font-size: 14px;
-  font-weight: 500;
-  letter-spacing: 0;
-}
-
 .bi-pulse__unknown {
   margin: 0;
   color: var(--muted);
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 560;
+  line-height: 1.2;
+}
+
+.bi-pulse__reason {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.bi-pulse__delta {
+  display: flex;
+  align-items: baseline;
+  gap: 2px 6px;
+  flex-wrap: wrap;
+  margin: 0;
 }
 
 .bi-pulse__change {
-  display: flex;
+  display: inline-flex;
   align-items: baseline;
   gap: 4px;
-  flex-wrap: wrap;
-  margin: 0;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
+  line-height: 1.35;
   font-variant-numeric: tabular-nums;
 }
 
@@ -265,36 +286,42 @@ select.bi-input {
 }
 
 .bi-pulse__period {
-  color: var(--muted);
-  font-size: 12.5px;
-  font-weight: 400;
-}
-
-.bi-pulse__summary {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
-  line-height: 1.4;
+  font-size: 11.5px;
+  font-weight: 400;
+  line-height: 1.35;
 }
 
 .bi-goal {
   display: grid;
-  gap: 4px;
+  gap: 3px;
   margin-top: auto;
-  padding-top: 6px;
+  padding-top: 2px;
 }
 
 .bi-goal__row {
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
   gap: 8px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 11.5px;
+  line-height: 1.3;
   font-variant-numeric: tabular-nums;
 }
 
+.bi-goal__row > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.bi-goal__row > span:last-child {
+  white-space: nowrap;
+}
+
 .bi-progress {
-  height: 6px;
+  height: 4px;
   border-radius: 999px;
   background: var(--well);
   overflow: hidden;
@@ -874,10 +901,6 @@ select.bi-input {
   .bi-access__grid,
   .bi-access__fields {
     grid-template-columns: 1fr;
-  }
-
-  .bi-pulse {
-    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
   }
 
   .bi-dashbar > .bi-control,

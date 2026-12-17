@@ -335,6 +335,34 @@ export function changeTone(
   return 'muted'
 }
 
+/** Слово направления для скринридера (стрелка декоративная). */
+export function changeDirectionWord(direction: string | null | undefined): string {
+  if (direction === 'up') {
+    return 'рост'
+  }
+  if (direction === 'down') {
+    return 'снижение'
+  }
+  if (direction === 'flat') {
+    return 'без изменений'
+  }
+  return ''
+}
+
+/** Короткая строка цели для компактной карточки: «Цель: рост до 50 %». */
+export function goalTargetLabel(
+  target: number | null | undefined,
+  direction: string | null | undefined,
+  unit: string | null | undefined,
+): string {
+  if (target == null || !Number.isFinite(target)) {
+    return ''
+  }
+  const prefix = direction === 'down' ? 'снижение до' : 'рост до'
+  const suffix = unit != null && unit.trim().length > 0 ? ` ${unit.trim()}` : ''
+  return `Цель: ${prefix} ${formatNumber(target)}${suffix}`
+}
+
 export function clampProgress(pct: number | null | undefined): number {
   if (pct == null || !Number.isFinite(pct)) {
     return 0

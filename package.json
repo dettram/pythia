@@ -35,7 +35,8 @@
     "oracle:weekly": "pnpm --filter @pythia/server exec tsx src/domains/oracle/train/weekly-cli.ts",
     "bi:demo": "pnpm --filter @pythia/server exec tsx src/domains/bi/cli.ts",
     "bi:pilot": "node scripts/fetch-bi-pilot.mjs",
-    "bi:sync": "pnpm --filter @pythia/server exec tsx src/domains/bi/sync-cli.ts"
+    "bi:sync": "pnpm --filter @pythia/server exec tsx src/domains/bi/sync-cli.ts",
+    "bi:mcp": "pnpm --filter @pythia/server exec tsx src/domains/bi/mcp-cli.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

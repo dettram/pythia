@@ -49,7 +49,8 @@ apps/server/src/
     common/           корневые типы GraphQL: Query, Mutation, Source
     oracle/           движок Femida: catalog, decide, gates, engine, ask, selfcheck, train
     bi/               BI-контур: registry, connectors (CSV/SQLite/REST-кэш), compiler, engine, ask,
-                      service, store (метабаза), dashboard, drill, sql-sandbox, rest, resolvers
+                      service, store (метабаза), dashboard, drill, sql-sandbox, rest, resolvers,
+                      mcp/mcp-cli (MCP-сервер для агентов по stdio)
     <домен>/          schema.ts · resolvers.ts · metrics.ts (описатели показателей)
 apps/web/src/
   nav.ts              реестр источников для навигации

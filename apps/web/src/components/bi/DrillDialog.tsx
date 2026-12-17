@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { useQuery } from '@apollo/client/react'
 import { useEffect, useId, useRef } from 'react'
 import { biFileName, cellText, drillRowsNote, rowsToObjects } from '../../bi'
@@ -105,7 +106,7 @@ export function DrillDialog({ request, onClose }: { request: DrillRequest; onClo
     saveBlob(blob, biFileName(request.metric, 'json'))
   }
 
-  return (
+  return createPortal(
     <div
       className="bi-modal"
       onMouseDown={(event) => {
@@ -227,6 +228,7 @@ export function DrillDialog({ request, onClose }: { request: DrillRequest; onClo
           </>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

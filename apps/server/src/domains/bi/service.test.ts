@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { BiRegistryError } from './registry.js'
-import { BiService } from './service.js'
+import { BiService, resolveBiRegistryPath } from './service.js'
 
 const NOW = Date.parse('2026-12-17T12:00:00.000Z')
 const dirs: string[] = []
@@ -128,5 +128,22 @@ describe('BiService: подключение своего CSV-набора сме
     expect(() => new BiService({ registryPath: brokenPath, nowMs: () => NOW })).toThrow(
       BiRegistryError,
     )
+  })
+
+  it('относительный путь реестра понимается от корня вызова pnpm (INIT_CWD)', () => {
+    const { dir, registryPath } = customerRegistry()
+    const saved = process.env.INIT_CWD
+    process.env.INIT_CWD = dir
+    try {
+      const relative = registryPath.slice(dir.length + 1)
+      expect(resolveBiRegistryPath(relative)).toBe(registryPath)
+      expect(resolveBiRegistryPath(registryPath)).toBe(registryPath)
+    } finally {
+      if (saved === undefined) {
+        delete process.env.INIT_CWD
+      } else {
+        process.env.INIT_CWD = saved
+      }
+    }
   })
 })

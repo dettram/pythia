@@ -7,7 +7,7 @@
 
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, isAbsolute, join, resolve } from 'node:path'
 
 import { formatRu } from '@pythia/femida'
 import { DB_PATH } from '../../db.js'
@@ -64,6 +64,29 @@ export class BiForbiddenError extends Error {
     super(message)
     this.name = 'BiForbiddenError'
   }
+}
+
+/**
+ * Путь к JSON-реестру: абсолютный — как есть; относительный ищется от
+ * каталога вызова pnpm (`INIT_CWD`, корень репозитория), если файл там есть
+ * или в текущем каталоге процесса его нет; иначе — от текущего каталога.
+ * Так `pnpm bi:demo`/`pnpm bi:sync` из корня понимают путь вида
+ * `apps/server/data/bi-pilot/registry.json`, хотя pnpm запускает скрипт
+ * пакета в `apps/server`.
+ */
+export function resolveBiRegistryPath(raw: string): string {
+  if (isAbsolute(raw)) {
+    return resolve(raw)
+  }
+  const cwdPath = resolve(raw)
+  const initCwd = process.env.INIT_CWD
+  if (initCwd != null && initCwd.length > 0) {
+    const fromInit = resolve(initCwd, raw)
+    if (existsSync(fromInit) || !existsSync(cwdPath)) {
+      return fromInit
+    }
+  }
+  return cwdPath
 }
 
 export interface BiServiceOptions {
@@ -284,7 +307,7 @@ export class BiService {
     const registryPath = options.registryPath ?? process.env.BI_REGISTRY_PATH ?? null
     let baseForMeta: string
     if (registryPath != null && registryPath.length > 0) {
-      const file = resolve(registryPath)
+      const file = resolveBiRegistryPath(registryPath)
       const text = readFileSync(file, 'utf8')
       const baseDir = resolve(options.baseDir ?? dirname(file))
       this.loaded = parseBiRegistryJson(text, baseDir)

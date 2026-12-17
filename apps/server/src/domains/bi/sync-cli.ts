@@ -7,10 +7,11 @@
  */
 
 import { readFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { dirname } from 'node:path'
 
 import { materializeRestSource } from './rest.js'
 import { parseBiRegistryJson } from './registry.js'
+import { resolveBiRegistryPath } from './service.js'
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2)
@@ -21,7 +22,7 @@ async function main(): Promise<void> {
     console.log('[bi:sync] BI_REGISTRY_PATH не задан — REST-источников нет (демо-набор)')
     return
   }
-  const file = resolve(registryPath)
+  const file = resolveBiRegistryPath(registryPath)
   const loaded = parseBiRegistryJson(readFileSync(file, 'utf8'), dirname(file))
   const restSources = loaded.definition.sources.filter((source) => source.kind === 'rest')
   if (restSources.length === 0) {

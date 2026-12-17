@@ -30,6 +30,7 @@ export interface OracleEntities {
   fuel: string[]
   project: string[]
   topic: string[]
+  team: string[]
 }
 
 /** Рамка, понятая решателем (выход `oracleAsk`). */
@@ -91,6 +92,7 @@ export interface OracleAsking {
   reason: string | null
   known: string[]
   alternatives: OracleAlternative[]
+  frame: OracleFrame | null
 }
 
 // ---------- Документы ----------
@@ -101,16 +103,41 @@ export interface OracleAskData {
 
 export interface OracleAskVariables {
   question: string
+  /** Прошлая понятая рамка: сервер применит чистое уточнение «а за месяц?». */
+  previousFrame?: OracleFrameInput | null
 }
 
 /** Вопрос живой речи: исход, «Понято», ответ и варианты уточнения. */
 export const ORACLE_ASK_QUERY: TypedDocumentNode<OracleAskData, OracleAskVariables> = gql`
-  query OracleAsk($question: String!) {
-    oracleAsk(question: $question) {
+  query OracleAsk($question: String!, $previousFrame: OracleFrameInput) {
+    oracleAsk(question: $question, previousFrame: $previousFrame) {
       outcome
       understood
       reason
       known
+      frame {
+        metric
+        aggregate
+        period {
+          kind
+          days
+          year
+          month
+          weekday
+        }
+        entities {
+          location
+          currency
+          country
+          economy
+          fuel
+          project
+          topic
+          team
+        }
+        mode
+        direction
+      }
       answer {
         status
         value
@@ -148,6 +175,7 @@ export const ORACLE_ASK_QUERY: TypedDocumentNode<OracleAskData, OracleAskVariabl
             fuel
             project
             topic
+            team
           }
           mode
           direction
@@ -183,6 +211,55 @@ export const ORACLE_ANSWER_QUERY: TypedDocumentNode<OracleAnswerData, OracleAnsw
         detail
       }
       reason
+    }
+  }
+`
+
+export interface OracleExamplesGroup {
+  title: string
+  questions: string[]
+}
+
+export interface OracleExamplesData {
+  oracleCatalog: {
+    examples: OracleExamplesGroup[]
+  }
+}
+
+/** «Что я умею»: домены и проверенные примеры вопросов из каталога сервера. */
+export const ORACLE_EXAMPLES_QUERY: TypedDocumentNode<OracleExamplesData> = gql`
+  query OracleExamples {
+    oracleCatalog {
+      examples {
+        title
+        questions
+      }
+    }
+  }
+`
+
+export interface OracleFeedbackData {
+  oracleFeedback: {
+    ok: boolean
+    id: number
+  }
+}
+
+export interface OracleFeedbackVariables {
+  question: string
+  frame?: OracleFrameInput | null
+  comment?: string | null
+}
+
+/** Сообщить «Ответ неверный»: обезличенно, без пользователя и IP. */
+export const ORACLE_FEEDBACK_MUTATION: TypedDocumentNode<
+  OracleFeedbackData,
+  OracleFeedbackVariables
+> = gql`
+  mutation OracleFeedback($question: String!, $frame: OracleFrameInput, $comment: String) {
+    oracleFeedback(question: $question, frame: $frame, comment: $comment) {
+      ok
+      id
     }
   }
 `

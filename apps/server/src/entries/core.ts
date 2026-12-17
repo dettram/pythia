@@ -12,6 +12,8 @@ import { setOraclePlaceMatcher, setOracleStorage } from '../domains/oracle/engin
 import { matchesQuakeSearch, placeLabel } from '../domains/geo/place.js'
 import { askResolvers } from '../domains/oracle/ask-resolvers.js'
 import { askTypeDefs } from '../domains/oracle/ask-schema.js'
+import { resolveAsk } from '../domains/oracle/ask.js'
+import { renderAnswerSvg, renderShareHtml, shareQuestion } from '../domains/oracle/share.js'
 import { oracleHealthResolvers } from '../domains/oracle/health-resolvers.js'
 import { oracleHealthTypeDefs } from '../domains/oracle/health-schema.js'
 import { oracleResolvers } from '../domains/oracle/resolvers.js'
@@ -81,7 +83,9 @@ function oreOf(decision: string): {
 function withQuestionJournal(): typeof askResolvers {
   const original = askResolvers.Query.oracleAsk
   return {
+    ...askResolvers,
     Query: {
+      ...askResolvers.Query,
       oracleAsk: async (_parent: unknown, args: { question: string }): Promise<unknown> => {
         const asking = (await original(_parent, args)) as AskingLog
         try {
@@ -133,6 +137,44 @@ async function main() {
   })
 
   app.use('/graphql', expressMiddleware(server, { context: async () => createContext() }))
+
+  app.get('/share', async (req, res) => {
+    const question = shareQuestion(req.query.q)
+    if (question == null) {
+      res.redirect('/#ask')
+      return
+    }
+    try {
+      const asking = await resolveAsk(question)
+      const forwarded = req.get('x-forwarded-proto')?.split(',')[0]?.trim()
+      const origin = `${forwarded ?? req.protocol}://${req.get('host') ?? 'localhost'}`
+      res.setHeader('Cache-Control', 'no-store')
+      res.setHeader('X-Content-Type-Options', 'nosniff')
+      res
+        .status(200)
+        .type('html')
+        .send(renderShareHtml(question, asking, origin))
+    } catch {
+      res.redirect(`/#ask?q=${encodeURIComponent(question)}`)
+    }
+  })
+
+  app.get('/og/answer.svg', async (req, res) => {
+    const question = shareQuestion(req.query.q)
+    if (question == null) {
+      res.status(400).type('text/plain').send('нужен вопрос: ?q=…')
+      return
+    }
+    try {
+      const asking = await resolveAsk(question)
+      res.setHeader('Cache-Control', 'public, max-age=60')
+      res.setHeader('X-Content-Type-Options', 'nosniff')
+      res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8')
+      res.status(200).send(renderAnswerSvg(question, asking))
+    } catch {
+      res.status(500).type('text/plain').send('карточка не собралась')
+    }
+  })
 
   app.get('/health', (_req, res) => {
     let dbOk = true

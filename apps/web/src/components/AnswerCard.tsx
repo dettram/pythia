@@ -1,8 +1,9 @@
-import { useLazyQuery } from '@apollo/client/react'
+import { useLazyQuery, useMutation } from '@apollo/client/react'
 import { useState } from 'react'
 import { describeError } from '../errors'
 import {
   ORACLE_ANSWER_QUERY,
+  ORACLE_FEEDBACK_MUTATION,
   frameToInput,
   knownLine,
   understoodAfterChip,
@@ -10,7 +11,9 @@ import {
   type OracleAlternative,
   type OracleAnswer,
   type OracleAsking,
+  type OracleFrame,
 } from '../graphql/oracle'
+import { shareUrl } from '../share'
 import { OracleLoader } from './OracleLoader'
 import './answer.css'
 
@@ -28,7 +31,15 @@ export type AnswerState =
   | { kind: 'error'; error: unknown }
   | { kind: 'asking'; asking: OracleAsking }
 
-export function AnswerCard({ state }: { state: AnswerState }) {
+export function AnswerCard({
+  state,
+  question,
+  onFramePicked,
+}: {
+  state: AnswerState
+  question?: string
+  onFramePicked?: (frame: OracleFrame) => void
+}) {
   if (state.kind === 'idle') {
     return null
   }
@@ -51,7 +62,7 @@ export function AnswerCard({ state }: { state: AnswerState }) {
       </section>
     )
   }
-  return <AskingCard asking={state.asking} />
+  return <AskingCard asking={state.asking} question={question} onFramePicked={onFramePicked} />
 }
 
 /** Какой вид карточки показывать. */
@@ -61,8 +72,17 @@ type AskingView =
   | { kind: 'refuse'; reason: string | null; known: string[] }
 
 /** Карточка по итогу вопроса: чипы уточнения и пересчёт живут внутри неё. */
-function AskingCard({ asking }: { asking: OracleAsking }) {
+function AskingCard({
+  asking,
+  question = '',
+  onFramePicked,
+}: {
+  asking: OracleAsking
+  question?: string
+  onFramePicked?: (frame: OracleFrame) => void
+}) {
   const [understood, setUnderstood] = useState(asking.understood)
+  const [pickedFrame, setPickedFrame] = useState<OracleFrame | null>(null)
   const [pickAnswer, pickState] = useLazyQuery(ORACLE_ANSWER_QUERY)
 
   const picked = pickState.data?.oracleAnswer ?? null
@@ -73,6 +93,8 @@ function AskingCard({ asking }: { asking: OracleAsking }) {
 
   const choose = (alternative: OracleAlternative) => {
     setUnderstood((current) => understoodAfterChip(current, alternative.axis, alternative.label))
+    setPickedFrame(alternative.frame)
+    onFramePicked?.(alternative.frame)
     void pickAnswer({ variables: { frame: frameToInput(alternative.frame) } })
   }
 
@@ -110,21 +132,29 @@ function AskingCard({ asking }: { asking: OracleAsking }) {
           <p className="answer__value answer__value--empty">Оракул пока не знает</p>
           {view.reason != null && <p className="answer__detail">{view.reason}</p>}
           {view.known.length > 0 && <p className="answer__known">Знает: {knownLine(view.known)}</p>}
+          {question.length > 0 && <ShareRow question={question} />}
         </section>
         {showChips && <ChipsRow chips={chips} onChoose={choose} />}
       </>
     )
   }
 
+  const activeFrame = pickedFrame ?? asking.frame
   const card =
     view.kind === 'clarify' ? (
       <section className="answer" role="status">
         {understoodText != null && <p className="answer__understood">{understoodText}</p>}
         <p className="answer__label">Уточните</p>
         {view.reason != null && <p className="answer__detail">{view.reason}</p>}
+        {question.length > 0 && <ShareRow question={question} />}
       </section>
     ) : (
-      <AnswerSection answer={view.answer} understoodText={understoodText} />
+      <AnswerSection
+        answer={view.answer}
+        understoodText={understoodText}
+        question={question}
+        frame={activeFrame}
+      />
     )
 
   return (
@@ -159,9 +189,13 @@ function askView(asking: OracleAsking, picked: OracleAnswer | null): AskingView 
 function AnswerSection({
   answer,
   understoodText,
+  question = '',
+  frame = null,
 }: {
   answer: OracleAnswer
   understoodText: string | null
+  question?: string
+  frame?: OracleFrame | null
 }) {
   const items = answer.items ?? []
   return (
@@ -193,10 +227,129 @@ function AnswerSection({
       )}
       <p className="answer__detail">{answer.detail}</p>
       <p className="answer__meta">{answer.meta}</p>
-      <a className="answer__link" href={answer.href}>
-        Показать данные
-      </a>
+      <div className="answer__actions">
+        <a className="answer__link" href={answer.href}>
+          Показать данные
+        </a>
+        {question.length > 0 && <ShareButton question={question} />}
+      </div>
+      {question.length > 0 && <FeedbackForm question={question} frame={frame} />}
     </section>
+  )
+}
+
+/** Кнопка публичной ссылки: /share?q=… с OG-карточкой и переходом в ответ. */
+function ShareButton({ question }: { question: string }) {
+  const [status, setStatus] = useState<'idle' | 'copied' | 'error'>('idle')
+  const copy = () => {
+    const url = shareUrl(question, window.location.origin)
+    const finish = (ok: boolean) => {
+      setStatus(ok ? 'copied' : 'error')
+      if (!ok) {
+        window.prompt('Скопируйте ссылку на ответ:', url)
+      }
+    }
+    if (navigator.clipboard?.writeText == null) {
+      finish(false)
+      return
+    }
+    void navigator.clipboard
+      .writeText(url)
+      .then(() => finish(true))
+      .catch(() => finish(false))
+  }
+  return (
+    <button type="button" className="answer__action" onClick={copy}>
+      {status === 'copied'
+        ? 'Ссылка скопирована'
+        : status === 'error'
+          ? 'Не удалось скопировать'
+          : 'Скопировать ссылку'}
+    </button>
+  )
+}
+
+function ShareRow({ question }: { question: string }) {
+  return (
+    <div className="answer__actions">
+      <ShareButton question={question} />
+    </div>
+  )
+}
+
+/** Обратная связь: кнопка «Ответ неверный» и короткая причина (обезличенно). */
+function FeedbackForm({ question, frame }: { question: string; frame: OracleFrame | null }) {
+  const [open, setOpen] = useState(false)
+  const [comment, setComment] = useState('')
+  const [done, setDone] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [send, sendState] = useMutation(ORACLE_FEEDBACK_MUTATION)
+
+  if (done) {
+    return (
+      <p className="answer__feedback-done" role="status">
+        Спасибо, передали — проверим.
+      </p>
+    )
+  }
+  if (!open) {
+    return (
+      <button type="button" className="answer__feedback-open" onClick={() => setOpen(true)}>
+        Ответ неверный
+      </button>
+    )
+  }
+  const submit = () => {
+    setFailed(false)
+    void send({
+      variables: {
+        question,
+        frame: frame == null ? null : frameToInput(frame),
+        comment: comment.trim().length > 0 ? comment.trim() : null,
+      },
+    })
+      .then((result) => {
+        if (result.data?.oracleFeedback.ok === true) {
+          setDone(true)
+        } else {
+          setFailed(true)
+        }
+      })
+      .catch(() => setFailed(true))
+  }
+  return (
+    <form
+      className="answer__feedback-form"
+      onSubmit={(event) => {
+        event.preventDefault()
+        submit()
+      }}
+    >
+      <label className="answer__feedback-label">
+        Что не так с ответом?
+        <input
+          className="answer__feedback-input"
+          type="text"
+          maxLength={500}
+          value={comment}
+          placeholder="Например: другое значение или период"
+          onChange={(event) => setComment(event.target.value)}
+        />
+      </label>
+      <div className="answer__feedback-actions">
+        <button type="submit" className="answer__action" disabled={sendState.loading}>
+          {sendState.loading ? 'Отправляю…' : 'Отправить'}
+        </button>
+        <button type="button" className="answer__feedback-cancel" onClick={() => setOpen(false)}>
+          Отмена
+        </button>
+      </div>
+      {failed && (
+        <p className="answer__feedback-error" role="alert">
+          Не удалось отправить — попробуйте ещё раз.
+        </p>
+      )}
+    </form>
   )
 }
 

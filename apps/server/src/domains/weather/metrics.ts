@@ -6,6 +6,8 @@
  */
 
 import { getDb } from '../../db.js'
+import { nowMs as clockNow } from '../../clock.js'
+import { locationTimeZone, localNowMs } from '../location-timezone.js'
 import { seasonDates } from '../insight.js'
 import { periodRange, type Range } from '../oracle/period.js'
 import { europeanAqiLabel } from './insights.js'
@@ -21,7 +23,11 @@ const WEEK: Frame['period'] = { kind: 'lastDays', days: 7 }
  */
 async function temperatureNormal(frame: Frame): Promise<Array<{ t: string; v: number }> | null> {
   const location = frame.entities.location?.[0] ?? 'minsk'
-  const range = periodRange(frame.period, Date.now())
+  // Норма считается по местному календарю города: observed_at — местное время.
+  const timeZone = locationTimeZone(location)
+  const now = clockNow()
+  const localNow = timeZone == null ? now : localNowMs(timeZone, now)
+  const range = periodRange(frame.period, localNow)
   const dates = [...new Set(rangeDays(range).flatMap((day) => seasonDates(day, 3)))]
   const year = range.to.slice(0, 4)
   const placeholders = dates.map(() => '?').join(', ')
@@ -53,7 +59,7 @@ function rangeDays(range: Range): string[] {
   return days
 }
 
-export const weatherMetrics: MetricDescriptor[] = [
+const weatherMetricList: MetricDescriptor[] = [
   {
     id: 'weather.temperature',
     sourceId: 'src-weather',
@@ -203,3 +209,9 @@ export const weatherMetrics: MetricDescriptor[] = [
     defaultPeriod: WEEK,
   },
 ]
+
+/** Все ряды погоды и воздуха хранят местное время сущности — окна по поясу города. */
+export const weatherMetrics: MetricDescriptor[] = weatherMetricList.map((metric) => ({
+  ...metric,
+  localTime: true,
+}))

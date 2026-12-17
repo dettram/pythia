@@ -105,9 +105,9 @@ const seedFx = db.transaction(() => {
   }
 })
 
-// ---------- Воздух: часовые наблюдения по шести городам ----------
+// ---------- Воздух: часовые наблюдения по тем же 15 городам, что у погоды ----------
 
-const AIR_CITIES = ['minsk', 'warsaw', 'vilnius', 'riga', 'kyiv', 'berlin']
+const AIR_CITIES = WEATHER_CITIES
 
 const insertAir = db.prepare(`
   INSERT OR REPLACE INTO air_observations

@@ -2,14 +2,17 @@
  * Проверка значений: движок отвечает на вопросы набора blind-values, ответ
  * сравнивается с эталоном SQL (не с рамкой). Запуск: `pnpm femida:values`.
  *
- * Набор однодневный: «вчера» относительное, поэтому замер действителен только
- * в день, для которого посчитан эталон; просроченный набор не даёт сертификата.
- * Замер идёт на замороженном снимке из набора (`pnpm femida:values:make`:
- * путь, sha256 и дата сняты там) — ADR-018, решение владельца 16.12.
+ * Набор привязан ко дню снимка: «вчера» считается на часах момента снятия
+ * снимка (PYTHIA_FROZEN_NOW_MS), поэтому повтор в любой день даёт те же
+ * числа и эталон не устаревает на следующий день. Замер идёт на том же
+ * замороженном снимке из набора (`pnpm femida:values:make`: путь, sha256 и
+ * дата сняты там) — ADR-018, решение владельца 16.12.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
+import { nowMs as clockNow } from '../../../clock.js'
 
 const repoRoot = fileURLToPath(new URL('../../../../../..', import.meta.url))
 const DAY_MS = 86_400_000
@@ -49,21 +52,13 @@ export function parseDisplayValue(text: string): number | null {
   return Number.isFinite(value) ? value : null
 }
 
-function yesterdayUtc(nowMs: number = Date.now()): string {
+function yesterdayUtc(nowMs: number = clockNow()): string {
   return new Date(nowMs - DAY_MS).toISOString().slice(0, 10)
 }
 
 async function main(): Promise<void> {
   const setPath = resolve(repoRoot, 'reports/blind-values.json')
   const set = JSON.parse(readFileSync(setPath, 'utf8')) as ValueSet
-  const today = yesterdayUtc()
-  if (set.day !== today) {
-    console.error(
-      `[femida:values] набор просрочен: эталон за ${set.day}, а «вчера» уже ${today}. Пересоздайте: pnpm femida:values:make`,
-    )
-    process.exitCode = 1
-    return
-  }
   if (set.snapshot == null || set.snapshot.path.length === 0) {
     console.error(
       '[femida:values] набор без замороженного снимка — пересоздайте: pnpm femida:values:make',
@@ -79,6 +74,20 @@ async function main(): Promise<void> {
     process.exitCode = 1
     return
   }
+  // Часы замера — момент снимка: «вчера» набора и ответы движка не зависят
+  // от дня повтора (та же заморозка, что у калибровки).
+  const frozenAt = Date.parse(set.snapshot.takenAt)
+  if (Number.isFinite(frozenAt)) {
+    process.env.PYTHIA_FROZEN_NOW_MS = String(frozenAt)
+  }
+  const today = yesterdayUtc()
+  if (set.day !== today) {
+    console.error(
+      `[femida:values] эталон не совпадает со днём снимка: набор за ${set.day}, а «вчера» снимка — ${today}. Пересоздайте: pnpm femida:values:make`,
+    )
+    process.exitCode = 1
+    return
+  }
   const { fileSha256 } = await import('./snapshot.js')
   const digest = await fileSha256(snapshotPath)
   if (digest !== set.snapshot.sha256) {
@@ -89,6 +98,7 @@ async function main(): Promise<void> {
     return
   }
   process.env.PYTHIA_DB_PATH = snapshotPath
+  process.env.PYTHIA_DB_READONLY = '1'
   const { getDb, getDataUntil } = await import('../../../db.js')
   const { answerFrame, setOracleStorage } = await import('../engine.js')
   const { decide } = await import('../decide/decide.js')

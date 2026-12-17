@@ -5,6 +5,7 @@
  */
 
 import { getDb, SOURCE_ORDER, getDataUntil } from '../../db.js'
+import { nowMs as clockNow } from '../../clock.js'
 import { metricCatalog } from './catalog.js'
 import { formatRu } from '../insight.js'
 import { fmtFetchTime, fmtDayShort } from './format.js'
@@ -62,7 +63,7 @@ function recordsAnswer(frame: Frame): OracleAnswer {
   const perSource = registrySources()
   const total = perSource.reduce((sum, source) => sum + source.count, 0)
   const biggest = [...perSource].sort((a, b) => b.count - a.count)[0]
-  const meta = `Pythia · хранилище · получено ${fmtFetchTime(Date.now())}`
+  const meta = `Pythia · хранилище · получено ${fmtFetchTime(clockNow())}`
   const wantsItems = frame.mode === 'compare' || frame.aggregate === 'compare'
   if (!wantsItems) {
     return {
@@ -93,7 +94,7 @@ function recordsAnswer(frame: Frame): OracleAnswer {
  * самое важное. Период 'now' — весь архив.
  */
 function insightsAnswer(frame: Frame): OracleAnswer {
-  const range = periodRange(frame.period, Date.now())
+  const range = periodRange(frame.period, clockNow())
   const rows = getDb()
     .prepare(
       `SELECT title, detail, day FROM insight_log
@@ -101,7 +102,7 @@ function insightsAnswer(frame: Frame): OracleAnswer {
        ORDER BY significance DESC, day DESC`,
     )
     .all(range.from, range.to) as Array<{ title: string; detail: string; day: string }>
-  const meta = `Pythia · архив наблюдений · получено ${fmtFetchTime(Date.now())}`
+  const meta = `Pythia · архив наблюдений · получено ${fmtFetchTime(clockNow())}`
   if (rows.length === 0) {
     return {
       status: 'unknown',
@@ -142,7 +143,7 @@ function insightsAnswer(frame: Frame): OracleAnswer {
  */
 function lastRunAnswer(frame: Frame): OracleAnswer {
   void frame
-  const meta = `Pythia · свежесть данных · получено ${fmtFetchTime(Date.now())}`
+  const meta = `Pythia · свежесть данных · получено ${fmtFetchTime(clockNow())}`
   const last = getDb()
     .prepare(
       `SELECT source_id, started_at, finished_at FROM source_runs

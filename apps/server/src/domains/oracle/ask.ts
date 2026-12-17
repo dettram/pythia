@@ -8,6 +8,7 @@
 import type { EntityKind, Frame, OracleAnswer } from './catalog.js'
 import { findMetric } from './catalog.js'
 import { answerFrame, suggestEntities } from './engine.js'
+import { applyFollowUp } from './followup.js'
 import type { GateAlternative } from './decide/gates.js'
 import { passGates } from './decide/gates.js'
 import { decide, type DecisionJson, type Decided, type DecideAux } from './decide/decide.js'
@@ -119,7 +120,38 @@ function alternativeToGraphQL(alternative: GateAlternative): AskingAlternative {
 }
 
 /** Главный вход: вопрос живой речи → исход, рамка и ответ. */
-export async function resolveAsk(question: string): Promise<Asking> {
+export async function resolveAsk(
+  question: string,
+  previousFrame: Frame | null = null,
+): Promise<Asking> {
+  const followUp = previousFrame == null ? null : applyFollowUp(question, previousFrame)
+  if (followUp != null) {
+    const frame = frameToGraphQL(followUp.frame)
+    const decision = JSON.stringify({ source: 'followup', kind: followUp.kind, frame })
+    const answer = await answerFrame(followUp.frame)
+    if (answer.status === 'answer') {
+      return {
+        outcome: 'ANSWER',
+        understood: followUp.understood,
+        answer: { ...answer, status: 'ANSWER' },
+        reason: null,
+        known: [],
+        alternatives: [],
+        frame,
+        decision,
+      }
+    }
+    return {
+      outcome: 'REFUSE',
+      understood: followUp.understood,
+      answer: null,
+      reason: answer.reason ?? 'за этот период данных нет',
+      known: [],
+      alternatives: [],
+      frame,
+      decision,
+    }
+  }
   // Звено 1 ADR-012: морфология — примох разборов в кэш; без сервиса —
   // мгновенный выход, решатель идёт прежним путём.
   if (FEATURES.morph) {

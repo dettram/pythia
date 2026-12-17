@@ -40,7 +40,7 @@ function daySeries(valueColumn: string, where: string): NonNullable<MetricDescri
   }
 }
 
-export const forecastMetrics: MetricDescriptor[] = [
+const forecastMetricList: MetricDescriptor[] = [
   {
     id: 'forecast.temperature_max',
     sourceId: 'src-forecast',
@@ -227,3 +227,9 @@ export const forecastMetrics: MetricDescriptor[] = [
     defaultPeriod: TOMORROW,
   },
 ]
+
+/** Прогноз хранит местное время локации — окна периода по поясу города. */
+export const forecastMetrics: MetricDescriptor[] = forecastMetricList.map((metric) => ({
+  ...metric,
+  localTime: true,
+}))

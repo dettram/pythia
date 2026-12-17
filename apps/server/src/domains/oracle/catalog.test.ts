@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { getDb } from '../../db.js'
 import { ENTITY_VALUES, metricCatalog } from './catalog.js'
 import { answerFrame } from './engine.js'
+import { formatRate } from './format.js'
 
 /** 55 показателей: 49 прежних + спорт, новости и политика (ADR-015 вживую). */
 const EXPECTED_IDS = [
@@ -374,8 +375,10 @@ describe('каталог показателей оракула', () => {
       direction: null,
     })
     expect(answer.status).toBe('answer')
-    expect(answer.detail).toContain(String(rNow.toFixed(4).replace('.', ',')))
-    expect(answer.detail).toContain(String(rPrev.toFixed(4).replace('.', ',')))
+    // формат курса — общий formatRate (до 4 знаков без лишних нулей): на
+    // «ровном» курсе (0,94) фиксированный toFixed(4) давал лишние нули
+    expect(answer.detail).toContain(formatRate(rNow))
+    expect(answer.detail).toContain(formatRate(rPrev))
     const expected = (rPrev / rNow - 1) * 100
     const parsed = Number(
       answer.value.replaceAll(/[\s\u2212%]/g, (m) => (m === '\u2212' ? '-' : '')).replace(',', '.'),

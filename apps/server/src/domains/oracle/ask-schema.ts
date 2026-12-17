@@ -10,7 +10,24 @@ import { gql } from 'graphql-tag'
 export const askTypeDefs = gql`
   extend type Query {
     "Спросить оракула словами: решатель заполняет рамку, ворота решают исход."
-    oracleAsk(question: String!): OracleAsking!
+    oracleAsk(question: String!, previousFrame: OracleFrameInput): OracleAsking!
+  }
+
+  extend type Mutation {
+    "Сообщить, что ответ неверный: обезличенно, без IP и пользователя."
+    oracleFeedback(
+      question: String!
+      frame: OracleFrameInput
+      comment: String
+    ): OracleFeedbackResult!
+  }
+
+  "Итог приёма обратной связи."
+  type OracleFeedbackResult {
+    "Сообщение сохранено."
+    ok: Boolean!
+    "Номер строки в журнале обратной связи; 0 — не сохранено."
+    id: Int!
   }
 
   "Исход вопроса: ответ, уточнение, честный отказ или тишина без карточки."

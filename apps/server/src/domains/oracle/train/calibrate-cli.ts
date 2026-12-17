@@ -29,6 +29,12 @@ async function main(): Promise<void> {
   //    при первом импорте, поэтому модули движка подключаются динамически.
   const snapshot = await snapshotForCertificate(liveDbPath)
   process.env.PYTHIA_DB_PATH = snapshot.path
+  process.env.PYTHIA_DB_READONLY = '1'
+  // Часы замера — момент снимка: «сейчас/сегодня» не зависят от дня повтора.
+  const frozenAt = Date.parse(snapshot.takenAt)
+  if (Number.isFinite(frozenAt)) {
+    process.env.PYTHIA_FROZEN_NOW_MS = String(frozenAt)
+  }
   const snapshotFile = snapshot.path.split(/[\\/]/).pop() ?? snapshot.path
 
   const { BLIND_SETS, calibrate, loadBlindSets } = await import('./calibrate.js')
@@ -71,7 +77,7 @@ async function main(): Promise<void> {
   const silentRate = result.total.positives === 0 ? 0 : silent / result.total.positives
   const answeredRate =
     result.total.positives === 0 ? 0 : result.total.answered / result.total.positives
-  const dataLine = `**Данные:** снимок \`${snapshotFile}\` · sha256 \`${snapshot.sha256.slice(0, 16)}…\` · снят ${snapshot.takenAt}${snapshot.reused ? ' (повторно)' : ''}; слепые наборы — ${setFiles.length} файлов, сводный sha256 \`${setsDigest.slice(0, 16)}…\`.`
+  const dataLine = `**Данные:** снимок \`${snapshotFile}\` · sha256 \`${snapshot.sha256.slice(0, 16)}…\` · снят ${snapshot.takenAt}${snapshot.reused ? ' (повторно)' : ''}; слепые наборы — ${setFiles.length} файлов, сводный sha256 \`${setsDigest.slice(0, 16)}…\`. Замер идёт на часах момента снятия снимка${Number.isFinite(frozenAt) ? ` (${new Date(frozenAt).toISOString()})` : ''}: ответы «сейчас/сегодня» воспроизводимы в любой день.`
   const lines = [
     `# Калиброванная честность — ${at}`,
     '',

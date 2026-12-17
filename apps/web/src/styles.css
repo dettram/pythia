@@ -1393,6 +1393,36 @@ img {
   font-size: 14px;
 }
 
+.ask__abilities {
+  margin-top: 24px;
+  text-align: left;
+}
+
+.ask__ability-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ask__ability-title {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ask__followups {
+  margin-top: 12px;
+}
+
+.ask__followups-hint {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
 .ask .chips {
   justify-content: center;
   margin-bottom: 0;

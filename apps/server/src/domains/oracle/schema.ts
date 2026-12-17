@@ -176,6 +176,16 @@ export const oracleTypeDefs = gql`
     metrics: [OracleMetric!]!
     "Значения сущностей по видам — словарь для распознавания вопроса."
     entities: [OracleEntityValues!]!
+    "Что умеет оракул: домены и примеры вопросов, проверенные решателем."
+    examples: [OracleExampleGroup!]!
+  }
+
+  "Домен примеров для «Что я умею»."
+  type OracleExampleGroup {
+    "Название домена: «Погода и воздух»."
+    title: String!
+    "Примеры вопросов, на которые оракул отвечает."
+    questions: [String!]!
   }
 
   "Описатель показателя."

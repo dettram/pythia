@@ -39,6 +39,8 @@
 import type { Database } from 'better-sqlite3'
 import { formatRate, formatRu, formatSignedPct } from './format.js'
 import { getDataUntil as defaultGetDataUntil, getDb as defaultGetDb } from '../../db.js'
+import { locationTimeZone, localNowMs } from '../location-timezone.js'
+import { nowMs as clockNow } from '../../clock.js'
 
 /** Доступ к рядам показателей: база и свежесть источников. */
 export interface OracleStorage {
@@ -459,7 +461,7 @@ export function coverageReason(
   range: Range,
   horizonDays?: number,
   liveEvents = false,
-  nowMs: number = Date.now(),
+  nowMs: number = clockNow(),
 ): string | null {
   if (coverage == null) {
     return null
@@ -855,7 +857,7 @@ function metaLine(sourceId: string): string {
   if (until != null) {
     parts.push(`данные до ${fmtMoment(until)}`)
   }
-  parts.push(`получено ${fmtFetchTime(Date.now())}`)
+  parts.push(`получено ${fmtFetchTime(clockNow())}`)
   return parts.join(' · ')
 }
 
@@ -2001,7 +2003,7 @@ function withDefaultWindow(frame: Frame, descriptor: MetricDescriptor): Frame {
  * незнакомое значение или пустой период превращаются в честный unknown.
  */
 export async function answerFrame(frame: Frame): Promise<OracleAnswer> {
-  const nowMs = Date.now()
+  const nowMs = clockNow()
   const descriptor = findMetric(frame.metric)
   if (descriptor == null) {
     return {
@@ -2042,14 +2044,38 @@ export async function answerFrame(frame: Frame): Promise<OracleAnswer> {
       reason: `показатель не учитывает ${entityKindWord(unconsumed)}`,
     }
   }
-  const range =
+  const utcRange =
     (frame.period.kind === 'now' ? latestCoarseRange(descriptor, nowMs) : null) ??
     periodRange(frame.period, nowMs)
+  // Ряды с наивным местным временем (погода, воздух, прогноз): окно периода
+  // считается по поясу сущности. Для рейтинга/сравнения у каждого города свой
+  // пояс — диапазон и «сейчас» считаются на задачу.
+  const rangeForJob = (job: EntityJob): { range: Range; nowMs: number } => {
+    if (
+      descriptor.localTime === true &&
+      descriptor.series?.entityColumn === 'location' &&
+      job.pair == null
+    ) {
+      const timeZone = locationTimeZone(job.ref.value)
+      if (timeZone != null) {
+        const localNow = localNowMs(timeZone, nowMs)
+        return {
+          range:
+            (frame.period.kind === 'now' ? latestCoarseRange(descriptor, localNow) : null) ??
+            periodRange(frame.period, localNow),
+          nowMs: localNow,
+        }
+      }
+    }
+    return { range: utcRange, nowMs }
+  }
   // прогнозный ряд живёт только в пределах горизонта: период, заходящий за
-  // горизонт («на следующий месяц»), — честный unknown, а не усечённое окно
+  // горизонт («на следующий месяц»), — честный unknown, а не усечённое окно.
+  // Для местных рядов горизонт проверяется ниже по часам задачи.
   if (
+    descriptor.localTime !== true &&
     descriptor.horizonDays != null &&
-    range.to.slice(0, 10) > shiftDay(utcDay(nowMs), descriptor.horizonDays - 1)
+    utcRange.to.slice(0, 10) > shiftDay(utcDay(nowMs), descriptor.horizonDays - 1)
   ) {
     return {
       status: 'unknown',
@@ -2130,15 +2156,29 @@ export async function answerFrame(frame: Frame): Promise<OracleAnswer> {
       }
     }
 
-    const rows: Array<{ job: EntityJob; core: Core }> = []
+    const rows: Array<{ job: EntityJob; core: Core; nowMs: number }> = []
     let firstReason: string | undefined
     // покрытие ряда: период целиком вне данных — честный «не знаю»
     // («данные начинаются/заканчиваются»), а не ноль или усечённое окно
     const coverageOf = coverageLoader(descriptor, frame.aggregate)
     for (const job of jobs) {
+      const clock = rangeForJob(job)
+      if (
+        descriptor.localTime === true &&
+        descriptor.horizonDays != null &&
+        clock.range.to.slice(0, 10) > shiftDay(utcDay(clock.nowMs), descriptor.horizonDays - 1)
+      ) {
+        if (firstReason == null) {
+          firstReason = `прогноз есть только на ${formatRu(descriptor.horizonDays)} ${pluralRu(
+            descriptor.horizonDays,
+            ['день', 'дня', 'дней'],
+          )} вперёд`
+        }
+        continue
+      }
       const outOfCoverage = coverageReason(
         coverageOf(job),
-        range,
+        clock.range,
         descriptor.horizonDays,
         descriptor.granularity === 'event',
       )
@@ -2148,9 +2188,16 @@ export async function answerFrame(frame: Frame): Promise<OracleAnswer> {
         }
         continue
       }
-      const core = await computeCore(descriptor, frame.aggregate, frame, range, nowMs, job)
+      const core = await computeCore(
+        descriptor,
+        frame.aggregate,
+        frame,
+        clock.range,
+        clock.nowMs,
+        job,
+      )
       if (core.ok) {
-        rows.push({ job, core })
+        rows.push({ job, core, nowMs: clock.nowMs })
       } else if (firstReason == null) {
         firstReason = core.reason
       }
@@ -2163,13 +2210,20 @@ export async function answerFrame(frame: Frame): Promise<OracleAnswer> {
         detail: '',
         meta: metaLine(descriptor.sourceId),
         href: hrefOf(descriptor.sourceId),
-        reason: firstReason ?? emptyReason(descriptor.sourceId, range, nowMs),
+        reason: firstReason ?? emptyReason(descriptor.sourceId, utcRange, nowMs),
       }
     }
     if (list && rows.length > 1) {
       return listAnswer(descriptor, frame.aggregate, frame, nowMs, rows)
     }
-    return scalarAnswer(descriptor, frame.aggregate, frame, nowMs, rows[0]!.job, rows[0]!.core)
+    return scalarAnswer(
+      descriptor,
+      frame.aggregate,
+      frame,
+      rows[0]!.nowMs,
+      rows[0]!.job,
+      rows[0]!.core,
+    )
   } catch (error) {
     if (error instanceof EntityResolveError) {
       return {

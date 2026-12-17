@@ -170,6 +170,7 @@ const EMPTY_ENTITIES: OracleEntities = {
   fuel: [],
   project: [],
   topic: [],
+  team: [],
 }
 
 /** Вид сущности в каталоге → поле сущностей рамки. */
@@ -181,6 +182,7 @@ const KIND_TO_FIELD: Record<string, keyof OracleEntities> = {
   FUEL: 'fuel',
   PROJECT: 'project',
   TOPIC: 'topic',
+  TEAM: 'team',
 }
 
 /**

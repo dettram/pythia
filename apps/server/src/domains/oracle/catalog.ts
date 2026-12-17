@@ -29,6 +29,7 @@ import { SPORT_TEAMS } from '../sport/teams.js'
 import { MACRO_COUNTRIES } from '../macro/countries.js'
 import { WEATHER } from '../../collector/config.js'
 import { metaMetrics } from './metrics.js'
+import { ORACLE_EXAMPLES } from './examples.js'
 import type { EntityKind, EntityValue, Frame, MetricDescriptor, Period } from './contract.js'
 
 export * from './contract.js'
@@ -473,6 +474,7 @@ function sourceNames(): Record<string, string> {
 export function catalogForGraphQL(): {
   metrics: Array<Record<string, unknown>>
   entities: Array<{ kind: string; values: EntityValue[] }>
+  examples: typeof ORACLE_EXAMPLES
 } {
   const names = sourceNames()
   const metrics = metricCatalog.map((descriptor) => ({
@@ -494,7 +496,7 @@ export function catalogForGraphQL(): {
   const entities = (Object.keys(ENTITY_VALUES) as EntityKind[])
     .filter((kind) => ENTITY_VALUES[kind].length > 0)
     .map((kind) => ({ kind: kind.toUpperCase(), values: ENTITY_VALUES[kind] }))
-  return { metrics, entities }
+  return { metrics, entities, examples: ORACLE_EXAMPLES }
 }
 
 // ---------- Подключение швов движка (ADR-013, этап 2) ----------

@@ -21,7 +21,7 @@ interface PeriodInput {
   weekday?: number | null
 }
 
-interface FrameInput {
+export interface FrameInput {
   metric: string
   aggregate: string
   period: PeriodInput
@@ -56,7 +56,7 @@ const ENTITY_KINDS: ReadonlyArray<keyof NonNullable<Frame['entities']>> = [
 ]
 
 /** Рамка из GraphQL-входа: перечисления → строковые идентификаторы движка. */
-function frameFromInput(input: FrameInput): Frame {
+export function frameFromInput(input: FrameInput): Frame {
   const kind = PERIOD_KINDS[input.period.kind]
   if (kind == null) {
     throw new Error(`Неизвестный вид периода: ${input.period.kind}`)

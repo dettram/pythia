@@ -428,6 +428,18 @@ const SCHEMA_SQL = `
     unknown_kind TEXT
   );
 
+  -- Обратная связь «Ответ неверный»: обезличенно (без IP и пользователя).
+  CREATE TABLE IF NOT EXISTS oracle_feedback (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL,
+    kind       TEXT NOT NULL DEFAULT 'wrong',
+    question   TEXT NOT NULL,
+    metric     TEXT,
+    frame      TEXT,
+    comment    TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_oracle_feedback_created ON oracle_feedback (created_at);
+
   INSERT OR IGNORE INTO sources (id, name, kind) VALUES
     ('src-weather', 'Open-Meteo · архив погоды', 'OPEN_API'),
     ('src-hn', 'Hacker News · Algolia', 'REST'),
@@ -670,8 +682,17 @@ export function toSourceRun(row: SourceRunRow): SourceRunRow & {
 
 let db: Database.Database | undefined
 
+// Замороженный снимок для замеров открывается только на чтение: схема и
+// служебные pragma не должны менять файл-эталон (его sha256 — часть сертификата).
+const DB_READONLY = process.env.PYTHIA_DB_READONLY === '1'
+
 export function getDb(): Database.Database {
   if (db) {
+    return db
+  }
+  if (DB_READONLY) {
+    db = new Database(DB_PATH, { readonly: true, fileMustExist: true })
+    db.pragma('busy_timeout = 30000')
     return db
   }
   mkdirSync(dirname(DB_PATH), { recursive: true })
@@ -1023,6 +1044,39 @@ export function logOracleQuestion(row: OracleQuestionRow): void {
       row.unknown_word,
       row.unknown_kind,
     )
+}
+
+/** Строка обратной связи «Ответ неверный» (обезличенная). */
+export interface OracleFeedbackRow {
+  created_at: string
+  kind?: string
+  question: string
+  metric: string | null
+  frame: string | null
+  comment: string | null
+}
+
+/** Записать обратную связь; возвращает id строки. */
+export function logOracleFeedback(row: OracleFeedbackRow): number {
+  const info = getDb()
+    .prepare(
+      `INSERT INTO oracle_feedback (created_at, kind, question, metric, frame, comment)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    )
+    .run(row.created_at, row.kind ?? 'wrong', row.question, row.metric, row.frame, row.comment)
+  return Number(info.lastInsertRowid)
+}
+
+/** Последние сообщения «неверный ответ» для недельной сводки. */
+export function getOracleFeedback(limit = 100): Array<OracleFeedbackRow & { id: number }> {
+  return getDb()
+    .prepare(
+      `SELECT id, created_at, kind, question, metric, frame, comment
+       FROM oracle_feedback ORDER BY id DESC LIMIT ?`,
+    )
+    .all(Math.min(Math.max(Math.trunc(limit), 1), 1000)) as Array<
+    OracleFeedbackRow & { id: number }
+  >
 }
 
 /** Сводка одного прогона самопроверки — вход oracleHealth. */

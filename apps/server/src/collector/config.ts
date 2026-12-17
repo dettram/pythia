@@ -196,11 +196,9 @@ export const WIKI_TOP = {
 }
 
 export const AIR_QUALITY = {
-  /** Шесть городов из списка погоды; часы стыкуются по (location, observed_at). */
-  locations: WEATHER.locations.filter((location) =>
-    new Set(['minsk', 'warsaw', 'vilnius', 'riga', 'kyiv', 'berlin']).has(location.name),
-  ),
-  /** Глубина истории: с 2025-01-01 (~70 тыс. строк на шесть городов). */
+  /** Те же 15 городов, что у погоды: воздух — по всем локациям прогноза. */
+  locations: WEATHER.locations,
+  /** Глубина истории: с 2025-01-01 (на 15 городов ~175 тыс. строк). */
   startDate: '2025-01-01',
   chunkDays: 90,
   hourly: ['pm10', 'pm2_5', 'european_aqi'] as const,

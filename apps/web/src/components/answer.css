@@ -145,7 +145,7 @@
 /* «Показать данные» — пилюля в языке чипов, свой класс поверх существующих токенов. */
 .answer__link {
   display: inline-block;
-  margin-top: 12px;
+  margin-top: 0;
   padding: 7px 16px;
   border: 1px solid var(--hair-2);
   border-radius: 999px;
@@ -157,6 +157,116 @@
     color 0.18s var(--ease),
     background-color 0.18s var(--ease),
     border-color 0.18s var(--ease);
+}
+
+.answer__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.answer__action,
+.answer__feedback-open {
+  padding: 7px 16px;
+  border: 1px solid var(--hair-2);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    color 0.18s var(--ease),
+    background-color 0.18s var(--ease),
+    border-color 0.18s var(--ease);
+}
+
+.answer__action:hover,
+.answer__action:focus-visible,
+.answer__feedback-open:hover,
+.answer__feedback-open:focus-visible {
+  color: var(--text);
+  background: var(--panel);
+  border-color: var(--hair-2);
+}
+
+.answer__action:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.answer__feedback-open {
+  display: inline-block;
+  margin-top: 10px;
+  border-color: transparent;
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
+.answer__feedback-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hair);
+  text-align: left;
+}
+
+.answer__feedback-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.answer__feedback-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border: 1px solid var(--hair-2);
+  border-radius: 10px;
+  background: var(--well);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.answer__feedback-input:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+
+.answer__feedback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.answer__feedback-cancel {
+  padding: 7px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.answer__feedback-done,
+.answer__feedback-error {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--ok);
+}
+
+.answer__feedback-error {
+  color: var(--danger);
 }
 
 .answer__link:hover,

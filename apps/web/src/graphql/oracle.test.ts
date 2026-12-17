@@ -20,6 +20,7 @@ const FRAME: OracleFrame = {
     fuel: [],
     project: [],
     topic: [],
+    team: [],
   },
   mode: 'VALUE',
   direction: null,

@@ -55,7 +55,7 @@ docker compose up -d --build
 | Запуск сбора           | задайте `COLLECT_TOKEN`: без него запуск сбора открыт всем                                                                                                                                                        |
 | Заголовки замеров      | `X-Bypass-RateLimit`, `X-Bypass-Cache` действуют только вне `NODE_ENV=production`                                                                                                                                 |
 
-Открыто намеренно: `/graphql` на чтение, `/monitoring` и `/health` — операционная сводка без секретов. `/metrics` наружу не проксируется.
+Открыто намеренно: `/graphql` на чтение, `/share` и `/og/answer.svg` (ссылка и карточка ответа), `/monitoring` и `/health` — операционная сводка без секретов. `/metrics` наружу не проксируется.
 
 ## Резервные копии
 
@@ -88,6 +88,7 @@ pnpm smoke:api     # глубокий запрос через шлюз: влож
 pnpm smoke:web     # обход всех экранов в браузере в двух размерах: консоль, ответы GraphQL, ошибки
 pnpm benchmark     # замер latency и rps (BENCH_LABEL, BENCH_BYPASS_CACHE=1)
 pnpm demo:resilience   # отказ источника → изоляция → размыкатель → выздоровление
+pnpm oracle:weekly     # сводка журнала вопросов за 7 дней и топ-20 молчаний → reports/femida/weekly.md (--days N, --out путь)
 pnpm demo:ratelimit    # вспуск нагрузки → 429
 ```
 

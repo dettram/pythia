@@ -16,6 +16,14 @@ const proxy = {
     target: gateway,
     changeOrigin: true,
   },
+  '/share': {
+    target: 'http://localhost:4001',
+    changeOrigin: true,
+  },
+  '/og': {
+    target: 'http://localhost:4001',
+    changeOrigin: true,
+  },
 }
 
 export default defineConfig({

@@ -7,6 +7,7 @@
  */
 
 import type { Period } from '../catalog.js'
+import { nowDate } from '../../../clock.js'
 import type { Question, Token } from './text.js'
 
 export interface ParsedPeriod {
@@ -208,11 +209,11 @@ export function parsePeriod(question: Question): ParsedPeriod {
       const period: Period =
         year != null
           ? { kind: 'month', year, month: month.month }
-          : { kind: 'month', year: new Date().getUTCFullYear(), month: month.month }
+          : { kind: 'month', year: nowDate().getUTCFullYear(), month: month.month }
       return take(period, `${month.name} ${String(period.year)}`, consumed)
     }
     if (isWord(token, UNIT_MONTHS) && (prev === 'прошлом' || prev === 'прошедшем')) {
-      const now = new Date()
+      const now = nowDate()
       const base = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1))
       const period: Period = {
         kind: 'month',
@@ -222,7 +223,7 @@ export function parsePeriod(question: Question): ParsedPeriod {
       return take(period, `${monthName(period.month)} ${String(period.year)}`, [i - 1, i])
     }
     if (isWord(token, UNIT_MONTHS) && (prev === 'этом' || prev === 'текущем')) {
-      const now = new Date()
+      const now = nowDate()
       const period: Period = {
         kind: 'month',
         year: now.getUTCFullYear(),
@@ -250,7 +251,7 @@ export function parsePeriod(question: Question): ParsedPeriod {
     }
     if (isWord(token, 'год')) {
       const prev = token.prev ?? ''
-      const nowYear = new Date().getUTCFullYear()
+      const nowYear = nowDate().getUTCFullYear()
       if (prev === 'прошлом' || prev === 'прошедшем') {
         return take({ kind: 'year', year: nowYear - 1 }, `${nowYear - 1} год`, [i - 1, i])
       }

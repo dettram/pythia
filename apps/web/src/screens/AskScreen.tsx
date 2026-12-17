@@ -14,13 +14,19 @@ import { DevQueries } from '../components/DevQueries'
 import { SearchIcon } from '../components/Icons'
 import { describeError } from '../errors'
 import { ASK_ORACLE_QUERY } from '../graphql/queries'
-import { ORACLE_ASK_QUERY } from '../graphql/oracle'
+import {
+  ORACLE_ASK_QUERY,
+  ORACLE_EXAMPLES_QUERY,
+  frameToInput,
+  type OracleFrame,
+} from '../graphql/oracle'
 import { takeAskQuestion } from '../graphql/oracle-source'
 import { parseHash } from '../nav'
+import { askHash } from '../share'
 import { SOURCE_COUNT_FORMS } from '../labels'
 import { formatCount, numberFormat } from '../format'
 
-const EXAMPLES = ['AI', 'Python', 'Минск', 'крипта']
+const FOLLOW_UPS = ['а за месяц?', 'а вчера?', 'а в среднем?']
 
 /** Один вопрос — один ответ оракула и поиск по подстроке во всех источниках. */
 export function AskScreen() {
@@ -31,14 +37,33 @@ export function AskScreen() {
     () => parseHash(window.location.hash).params.get('q') ?? takeAskQuestion(),
   )
   const [question, setQuestion] = useState('')
+  // Последняя понятая рамка и та, что была прошлой на момент отправки вопроса.
+  // Ref не вызывает повторный запрос, когда ответ пришёл.
+  const lastFrameRef = useRef<OracleFrame | null>(null)
+  const askedPreviousRef = useRef<OracleFrame | null>(null)
 
   // Вопрос уходит через паузу после ввода и только от двух символов.
   useEffect(() => {
     const timer = setTimeout(() => {
       const trimmed = input.trim()
-      setQuestion(trimmed.length >= MIN_QUESTION_LENGTH ? trimmed : '')
+      if (trimmed.length >= MIN_QUESTION_LENGTH) {
+        askedPreviousRef.current = lastFrameRef.current
+        setQuestion(trimmed)
+      } else {
+        lastFrameRef.current = null
+        askedPreviousRef.current = null
+        setQuestion('')
+      }
     }, ASK_DEBOUNCE_MS)
     return () => clearTimeout(timer)
+  }, [input])
+
+  // Адрес можно переслать: #ask?q=… открывает тот же вопрос и карточку.
+  useEffect(() => {
+    const target = askHash(input)
+    if (window.location.hash !== target) {
+      window.history.replaceState(null, '', target)
+    }
   }, [input])
 
   const ready = question.length >= MIN_QUESTION_LENGTH
@@ -47,13 +72,29 @@ export function AskScreen() {
     skip: !ready,
   })
 
+  const previousFrame = askedPreviousRef.current
   // Вопрос живой речи уходит решателю на сервере: исход, «Понято», ответ и
   // варианты уточнения приходят одним запросом, карточка стоит над секциями
-  // поиска и не мешает им.
+  // поиска и не мешает им. Прошлая рамка позволяет чистые follow-up вопросы.
   const asking = useQuery(ORACLE_ASK_QUERY, {
-    variables: { question },
+    variables: {
+      question,
+      previousFrame: previousFrame == null ? null : frameToInput(previousFrame),
+    },
     skip: !ready,
   })
+
+  const examples = useQuery(ORACLE_EXAMPLES_QUERY)
+  const exampleGroups = examples.data?.oracleCatalog.examples ?? []
+
+  // Ответ стал рамкой для следующего follow-up; отказ/уточнение её сбрасывают.
+  useEffect(() => {
+    if (asking.loading || asking.data == null) {
+      return
+    }
+    const result = asking.data.oracleAsk
+    lastFrameRef.current = result.outcome === 'ANSWER' && result.frame != null ? result.frame : null
+  }, [asking.loading, asking.data])
 
   // Время ответа, как его видит интерфейс: от отправки вопроса до прихода данных.
   const startedAt = useRef(0)
@@ -87,8 +128,14 @@ export function AskScreen() {
     }
   }
 
+  const answerReady =
+    asking.data?.oracleAsk.outcome === 'ANSWER' && asking.data.oracleAsk.frame != null
   // Пустое состояние поиска — когда карточки нет и секции пусты.
   const nothingFound = ready && data != null && sections.length === 0 && answerState.kind === 'idle'
+
+  const pickExample = (text: string): void => {
+    setInput(text)
+  }
 
   return (
     <section className="screen ask" aria-labelledby="ask-title">
@@ -119,22 +166,34 @@ export function AskScreen() {
           : `Один запрос · ${formatCount(askedSources, SOURCE_COUNT_FORMS)} · один ответ`}
       </p>
 
-      {!ready && (
-        <div className="ask__examples">
-          <p className="ask__examples-hint">Например:</p>
-          <div className="chips">
-            {EXAMPLES.map((example) => (
-              <button
-                key={example}
-                type="button"
-                className="chip"
-                onClick={() => setInput(example)}
-              >
-                {example}
-              </button>
+      {!ready && exampleGroups.length > 0 && (
+        <section className="panel ask__abilities" aria-labelledby="ask-abilities-title">
+          <div className="panel__head">
+            <h3 className="panel__title" id="ask-abilities-title">
+              Что я умею
+            </h3>
+            <span className="panel__hint">число · период · источник — или честное «не знаю»</span>
+          </div>
+          <div className="ask__ability-groups">
+            {exampleGroups.map((group) => (
+              <div key={group.title} className="ask__ability-group">
+                <p className="ask__ability-title">{group.title}</p>
+                <div className="chips">
+                  {group.questions.map((example) => (
+                    <button
+                      key={example}
+                      type="button"
+                      className="chip"
+                      onClick={() => pickExample(example)}
+                    >
+                      {example}
+                    </button>
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
-        </div>
+        </section>
       )}
 
       {failure && (
@@ -144,7 +203,27 @@ export function AskScreen() {
       )}
       {ready && loading && !data && <OracleLoader />}
 
-      <AnswerCard key={question} state={answerState} />
+      <AnswerCard
+        key={question}
+        state={answerState}
+        question={question}
+        onFramePicked={(frame) => {
+          lastFrameRef.current = frame
+        }}
+      />
+
+      {ready && !asking.loading && answerReady && (
+        <div className="ask__followups">
+          <p className="ask__followups-hint">Можно уточнить:</p>
+          <div className="chips">
+            {FOLLOW_UPS.map((text) => (
+              <button key={text} type="button" className="chip" onClick={() => setInput(text)}>
+                {text}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {nothingFound && (
         <OracleEmpty

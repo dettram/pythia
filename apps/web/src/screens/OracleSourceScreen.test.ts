@@ -159,6 +159,7 @@ describe('frameEntities', () => {
       fuel: [],
       project: [],
       topic: [],
+      team: [],
     })
   })
 })

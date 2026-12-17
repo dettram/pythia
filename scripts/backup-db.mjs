@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, statSync, unlinkSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import process from 'node:process'
 
@@ -10,16 +10,25 @@ const require = createRequire(new URL('../apps/server/package.json', import.meta
 const Database = require('better-sqlite3')
 
 /**
- * Резервная копия базы Pythia.
+ * Резервная копия баз Pythia.
  *
  * Консистентная копия через backup() better-sqlite3 (API онлайн-копии SQLite:
  * источник может работать во время копирования, WAL не мешает), затем
  * проверка целостности копии — PRAGMA integrity_check.
  *
+ * Копируются:
+ *   - основная база Pythia (PYTHIA_DB_PATH, по умолчанию apps/server/data/pythia.db);
+ *   - метабаза BI (BI_META_DB_PATH; если не задана — bi-meta.sqlite рядом с
+ *     основной базой или с реестром BI_REGISTRY_PATH), если файл существует:
+ *     пользователи, сессии, дашборды и аудит BI не должны теряться вместе с узлом.
+ *
  * Пути — из окружения, по умолчанию как у разработки:
  *   PYTHIA_DB_PATH     — файл базы    (apps/server/data/pythia.db)
+ *   BI_META_DB_PATH    — метабаза BI  (bi-meta.sqlite рядом с реестром/базой)
+ *   BI_REGISTRY_PATH   — реестр BI    (для определения каталога метабазы)
  *   PYTHIA_BACKUP_DIR  — папка копий  (backups/ рядом с корнем репозитория)
- * Копия: pythia-<дата>-<время>.sqlite (локальное время, без двоеточий — Windows).
+ * Копии: pythia-<дата>-<время>.sqlite и bi-meta-<дата>-<время>.sqlite
+ * (локальное время, без двоеточий — Windows).
  */
 
 const DEFAULT_DB_PATH = fileURLToPath(new URL('../apps/server/data/pythia.db', import.meta.url))
@@ -28,6 +37,17 @@ const dbPath = resolve(process.env.PYTHIA_DB_PATH ?? DEFAULT_DB_PATH)
 const backupDir = process.env.PYTHIA_BACKUP_DIR
   ? resolve(process.env.PYTHIA_BACKUP_DIR)
   : resolve('backups')
+
+function biMetaPath() {
+  if (process.env.BI_META_DB_PATH != null && process.env.BI_META_DB_PATH.trim() !== '') {
+    return { path: resolve(process.env.BI_META_DB_PATH.trim()), configured: true }
+  }
+  if (process.env.BI_REGISTRY_PATH != null && process.env.BI_REGISTRY_PATH.trim() !== '') {
+    const registryPath = resolve(process.env.BI_REGISTRY_PATH.trim())
+    return { path: join(dirname(registryPath), 'bi-meta.sqlite'), configured: false }
+  }
+  return { path: join(dirname(dbPath), 'bi-meta.sqlite'), configured: false }
+}
 
 /** Локальные дата и время без двоеточий: 2026-12-08_14-30-05. */
 function stamp(date) {
@@ -38,20 +58,18 @@ function stamp(date) {
   ].join('_')
 }
 
-async function main() {
-  mkdirSync(backupDir, { recursive: true })
-  const target = join(backupDir, `pythia-${stamp(new Date())}.sqlite`)
-
-  // Только чтение: копия не должна ничего менять в живой базе.
-  const source = new Database(dbPath, { readonly: true, fileMustExist: true })
+/**
+ * Онлайн-копия одной SQLite-базы только на чтение с проверкой integrity_check.
+ * Возвращает размер копии в мегабайтах.
+ */
+async function backupSqlite(sourcePath, target) {
+  const source = new Database(sourcePath, { readonly: true, fileMustExist: true })
   try {
     await source.backup(target)
   } finally {
     source.close()
   }
 
-  // Проверка целостности копии: открываем отдельно и читаем integrity_check.
-  // immutable — не создавать рядом с копией пустые -wal/-shm.
   const copy = new Database(target, { readonly: true, immutable: true })
   let integrity
   try {
@@ -60,9 +78,6 @@ async function main() {
     copy.close()
   }
 
-  const sizeMb = (statSync(target).size / 1024 / 1024).toFixed(1)
-  // WAL-побратимы копии (-wal/-shm) остаются от backup(): копия — цельный файл,
-  // пустые sidecar'ы только путают; убираем после закрытия.
   for (const suffix of ['-wal', '-shm', '-journal']) {
     const sidecar = `${target}${suffix}`
     if (existsSync(sidecar)) {
@@ -73,7 +88,27 @@ async function main() {
     console.error(`BACKUP FAILED: integrity_check копии вернул ${JSON.stringify(integrity)}`)
     process.exit(1)
   }
+  return (statSync(target).size / 1024 / 1024).toFixed(1)
+}
+
+async function main() {
+  mkdirSync(backupDir, { recursive: true })
+  const stampText = stamp(new Date())
+  const target = join(backupDir, `pythia-${stampText}.sqlite`)
+  const sizeMb = await backupSqlite(dbPath, target)
   console.log(`BACKUP OK: ${target} (${sizeMb} МБ), integrity_check: ok`)
+
+  const meta = biMetaPath()
+  if (existsSync(meta.path)) {
+    const metaTarget = join(backupDir, `bi-meta-${stampText}.sqlite`)
+    const metaSizeMb = await backupSqlite(meta.path, metaTarget)
+    console.log(`BACKUP OK: ${metaTarget} (${metaSizeMb} МБ), integrity_check: ok`)
+  } else if (meta.configured) {
+    console.error(`BACKUP FAILED: метабаза BI не найдена по BI_META_DB_PATH: ${meta.path}`)
+    process.exit(1)
+  } else {
+    console.log('BACKUP SKIP: bi-meta.sqlite не найдена (BI ещё не создавал метаданные)')
+  }
 }
 
 main().catch((error) => {

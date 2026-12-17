@@ -54,7 +54,8 @@ function argValue(flag: string): string | null {
 function main(): void {
   const json = process.argv.includes('--json')
   const ask = argValue('--ask')
-  const service = new BiService()
+  const registryPath = argValue('--registry')
+  const service = new BiService(registryPath == null ? {} : { registryPath })
   try {
     if (json) {
       const questions = ask == null ? DEFAULT_QUESTIONS : [ask]

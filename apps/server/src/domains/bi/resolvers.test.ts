@@ -380,6 +380,51 @@ describe('BI GraphQL: роли, дашборды и аудит', () => {
     })
     expect(errorCode(afterLogout)).toBe('UNAUTHENTICATED')
   })
+
+  it('создаёт пользователя в отдельном рабочем пространстве', async () => {
+    const ownerToken = await setupOwner()
+    const workspace = rec(
+      dataOf(
+        await exec(
+          `mutation { biCreateWorkspace(name: "Команда") { id name userCount dashboardCount } }`,
+          undefined,
+          { biToken: ownerToken },
+        ),
+      ).biCreateWorkspace,
+    )
+    expect(workspace).toMatchObject({ name: 'Команда', userCount: 0, dashboardCount: 0 })
+    const created = rec(
+      dataOf(
+        await exec(
+          `mutation ($login: String!, $password: String!, $name: String!, $role: BiRole!, $workspaceId: ID) {
+            biCreateUser(login: $login, password: $password, name: $name, role: $role, workspaceId: $workspaceId) {
+              id login role workspaceId
+            }
+          }`,
+          {
+            login: 'lead',
+            password: 'lead-pass-123',
+            name: 'Лидер команды',
+            role: 'ANALYST',
+            workspaceId: workspace.id,
+          },
+          { biToken: ownerToken },
+        ),
+      ).biCreateUser,
+    )
+    expect(created).toMatchObject({ login: 'lead', role: 'ANALYST', workspaceId: workspace.id })
+    const leadToken = await login('lead', 'lead-pass-123')
+    const state = dataOf(
+      await exec(`{ biAuthState { currentUser { login role workspaceId } } }`, undefined, {
+        biToken: leadToken,
+      }),
+    )
+    expect(rec(state.biAuthState).currentUser).toMatchObject({
+      login: 'lead',
+      role: 'ANALYST',
+      workspaceId: workspace.id,
+    })
+  })
 })
 
 describe('BI GraphQL: каталог, пульс, запросы, drill-down и SQL', () => {

@@ -45,8 +45,14 @@ export const biTypeDefs = gql`
     biLogout: Boolean!
     "Первый запуск: создать владельца, пока пользователей нет."
     biSetupOwner(login: String!, password: String!, name: String!): BiLoginResult!
-    "Создать пользователя в рабочем пространстве (владелец)."
-    biCreateUser(login: String!, password: String!, name: String!, role: BiRole!): BiUser!
+    "Создать пользователя в рабочем пространстве (владелец; workspaceId по умолчанию — пространство владельца)."
+    biCreateUser(
+      login: String!
+      password: String!
+      name: String!
+      role: BiRole!
+      workspaceId: ID
+    ): BiUser!
     "Сменить роль пользователя (владелец)."
     biSetUserRole(userId: ID!, role: BiRole!): BiUser!
     "Создать рабочее пространство (владелец)."
@@ -67,7 +73,7 @@ export const biTypeDefs = gql`
   type BiSourceInfo {
     id: String!
     label: String!
-    "csv | sqlite"
+    "csv | sqlite | rest"
     kind: String!
     table: String!
     timeColumn: String!

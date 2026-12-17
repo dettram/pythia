@@ -616,7 +616,13 @@ export const biResolvers = {
     biCreateUser: guarded(
       (
         _parent: unknown,
-        args: { login: string; password: string; name: string; role: string },
+        args: {
+          login: string
+          password: string
+          name: string
+          role: string
+          workspaceId?: string | null
+        },
         context?: BiResolverContext,
       ) => {
         const role = ROLE_FROM_GRAPHQL[args.role]
@@ -631,6 +637,7 @@ export const biResolvers = {
             password: args.password,
             name: args.name,
             role,
+            workspaceId: args.workspaceId ?? null,
           }),
         )
       },

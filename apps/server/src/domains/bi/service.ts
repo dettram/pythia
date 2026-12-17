@@ -343,18 +343,32 @@ export class BiService {
     return this.adhocOption ?? process.env.BI_ADHOC_SQL === '1'
   }
 
-  private sourceFor(sourceId: string): BiSourceHandle {
-    const existing = this.sources.get(sourceId)
-    if (existing != null) {
-      return existing
-    }
+  private withSource<T>(sourceId: string, run: (source: BiSourceHandle) => T): T {
     const definition = this.definition.sources.find((source) => source.id === sourceId)
     if (definition == null) {
       throw new Error(`источник «${sourceId}» не найден в реестре`)
     }
+    // REST-кэш перечитывается на каждый запрос: bi:sync может заменить файл,
+    // пока подграфа работает (на Windows открытый handle блокирует замену).
+    if (definition.kind === 'rest') {
+      const handle = openBiSource(definition, { baseDir: this.loaded.baseDir })
+      try {
+        return run(handle)
+      } finally {
+        try {
+          handle.close()
+        } catch {
+          // Закрытие временного handle не должно ломать ответ.
+        }
+      }
+    }
+    const existing = this.sources.get(sourceId)
+    if (existing != null) {
+      return run(existing)
+    }
     const handle = openBiSource(definition, { baseDir: this.loaded.baseDir })
     this.sources.set(sourceId, handle)
-    return handle
+    return run(handle)
   }
 
   // ---------- Аутентификация и роли (B2) ----------
@@ -478,14 +492,24 @@ export class BiService {
 
   createUser(
     actor: BiActor,
-    input: { login: string; password: string; name: string; role: BiRole },
+    input: {
+      login: string
+      password: string
+      name: string
+      role: BiRole
+      workspaceId?: string | null
+    },
   ): BiUserRecord {
     this.requireRole(actor, ['owner'])
     if (this.store.countUsers() === 0) {
       throw new BiAuthError('сначала создайте владельца: пока работает локальный режим')
     }
+    const requestedWorkspace =
+      typeof input.workspaceId === 'string' && input.workspaceId.trim().length > 0
+        ? input.workspaceId.trim()
+        : null
     const user = this.store.createUser({
-      workspaceId: actor.workspaceId,
+      workspaceId: requestedWorkspace ?? actor.workspaceId,
       login: input.login,
       password: input.password,
       name: input.name,
@@ -653,12 +677,13 @@ export class BiService {
     }
     let answer: BiAnswer
     try {
-      const source = this.sourceFor(prepared.metric.source)
-      answer = answerBiFrame(def, prepared.frame, source, {
-        nowMs: now,
-        limit: prepared.input.limit ?? 5,
-        order: prepared.input.order ?? 'desc',
-      })
+      answer = this.withSource(prepared.metric.source, (source) =>
+        answerBiFrame(def, prepared.frame, source, {
+          nowMs: now,
+          limit: prepared.input.limit ?? 5,
+          order: prepared.input.order ?? 'desc',
+        }),
+      )
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       answer = unknownAnswer(def, prepared.metric, `не удалось выполнить запрос: ${message}`)
@@ -998,12 +1023,13 @@ export class BiService {
     }
     let result: BiDrillResult
     try {
-      const source = this.sourceFor(prepared.metric.source)
-      result = drillBiQuery(def, prepared.input, source, {
-        nowMs: now,
-        limit,
-        hiddenColumns: prepared.hiddenColumns,
-      })
+      result = this.withSource(prepared.metric.source, (source) =>
+        drillBiQuery(def, prepared.input, source, {
+          nowMs: now,
+          limit,
+          hiddenColumns: prepared.hiddenColumns,
+        }),
+      )
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       const reason = `не удалось выполнить детализацию: ${message}`
@@ -1052,8 +1078,9 @@ export class BiService {
     const hiddenColumns = hiddenColumnsFor(def, actor.role)
     let result: BiSqlResult
     try {
-      const source = this.sourceFor(sourceDef.id)
-      result = runAdhocSql(source, sql, { limit, hiddenColumns })
+      result = this.withSource(sourceDef.id, (source) =>
+        runAdhocSql(source, sql, { limit, hiddenColumns }),
+      )
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       result = {

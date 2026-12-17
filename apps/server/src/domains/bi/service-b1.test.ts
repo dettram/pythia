@@ -13,6 +13,7 @@ import { createDemoSalesDatabase, demoBiRegistry } from './demo.js'
 import { BiDashboardError } from './dashboard.js'
 import { materializeRestSource } from './rest.js'
 import { BiAuthError, BiForbiddenError, BiService, LOCAL_OWNER } from './service.js'
+import { BiStoreError } from './store.js'
 import type {
   BiDefinition,
   BiPulseCard,
@@ -30,7 +31,7 @@ afterEach(() => {
     close()
   }
   for (const dir of dirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true })
+    rmSync(dir, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 })
   }
 })
 
@@ -262,6 +263,64 @@ describe('BiService B2: локальный владелец, вход и рол�
     const extra = service.createWorkspace(ownerActor, 'Команда')
     expect(extra.name).toBe('Команда')
     expect(service.listWorkspaces(ownerActor).some((item) => item.id === extra.id)).toBe(true)
+  })
+
+  it('создаёт пользователя в другом пространстве и изолирует дашборды и аудит', () => {
+    const { service } = fixture()
+    const owner = service.setupOwner('owner', 'secret-pass', 'Владелец')
+    const ownerActor = service.resolveActor(owner.token)
+    const defaultDashboard = service.createDashboard(ownerActor, {
+      title: 'Дашборд основного',
+      filters: [],
+      widgets: [dashboardWidget()],
+    })
+    const workspace = service.createWorkspace(ownerActor, 'Команда')
+    const created = service.createUser(ownerActor, {
+      login: 'lead',
+      password: 'lead-pass-123',
+      name: 'Лидер команды',
+      role: 'owner',
+      workspaceId: workspace.id,
+    })
+    expect(created.workspaceId).toBe(workspace.id)
+    const logged = service.login('lead', 'lead-pass-123')
+    const actor = service.resolveActor(logged.token)
+    expect(actor.workspaceId).toBe(workspace.id)
+
+    const own = service.createDashboard(actor, {
+      title: 'Дашборд команды',
+      filters: [],
+      widgets: [dashboardWidget()],
+    })
+    expect(service.listDashboards(actor).map((item) => item.id)).toEqual([own.id])
+    expect(service.listDashboards(ownerActor).map((item) => item.id)).toContain(defaultDashboard.id)
+    expect(service.listDashboards(ownerActor).map((item) => item.id)).not.toContain(own.id)
+
+    service.query(
+      {
+        metric: 'sales.revenue',
+        period: { kind: 'lastDays', days: 7 },
+        filters: [],
+        groupBy: null,
+        limit: 5,
+        action: 'value',
+        order: 'desc',
+      },
+      actor,
+    )
+    expect(service.listAudit(ownerActor, 100).some((entry) => entry.login === 'lead')).toBe(false)
+    expect(service.listAudit(actor, 100).some((entry) => entry.login === 'lead')).toBe(true)
+    const counts = service.listWorkspaces(ownerActor)
+    expect(counts.find((item) => item.id === workspace.id)?.userCount).toBe(1)
+    expect(() =>
+      service.createUser(ownerActor, {
+        login: 'ghost',
+        password: 'ghost-pass-123',
+        name: 'Призрак',
+        role: 'viewer',
+        workspaceId: 'no-such-workspace',
+      }),
+    ).toThrow(BiStoreError)
   })
 
   it('ведёт журнал аудита без секретов и паролей', () => {
@@ -557,7 +616,7 @@ describe('BiService B2/B3: ad-hoc SQL и REST-кэш', () => {
   })
 
   it('REST-источник читает только материализованный кэш и синхронизируется из сети', async () => {
-    const rows = [
+    const rows: Array<{ date: string; region: string; amount: number }> = [
       { date: '2026-12-15', region: 'moscow', amount: 100 },
       { date: '2026-12-16', region: 'moscow', amount: 50 },
       { date: '2026-12-17', region: 'spb', amount: 25 },
@@ -661,5 +720,16 @@ describe('BiService B2/B3: ad-hoc SQL и REST-кэш', () => {
       ['Москва', 150],
       ['Санкт-Петербург', 25],
     ])
+
+    // Повторная синхронизация при работающем сервисе: REST-кэш заменяется,
+    // следующий запрос читает уже новые данные (handle не держится открытым).
+    rows.push({ date: '2026-12-17', region: 'spb', amount: 100 })
+    const refreshed = await materializeRestSource(service.definition.sources[0]!, {
+      baseDir: service.loaded.baseDir,
+    })
+    expect(refreshed.rows).toBe(4)
+    const afterSync = service.query(input, LOCAL_OWNER)
+    expect(afterSync.status).toBe('answer')
+    expect(afterSync.rawValue).toBe(275)
   })
 })

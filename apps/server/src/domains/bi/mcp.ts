@@ -6,7 +6,15 @@
  */
 
 import { BiService, LOCAL_OWNER } from './service.js'
-import type { BiAction, BiFilterInput, BiPeriodInput, BiQueryInput, BiRankOrder } from './types.js'
+import type {
+  BiAction,
+  BiActor,
+  BiFilterInput,
+  BiPeriodInput,
+  BiQueryInput,
+  BiRankOrder,
+  BiRole,
+} from './types.js'
 
 export const MCP_PROTOCOL_VERSION = '2025-06-18'
 export const MCP_SERVER_INFO = { name: 'pythia-bi', version: '0.1.1' } as const
@@ -301,7 +309,12 @@ function emptyArguments(raw: unknown): Record<string, unknown> {
   return raw
 }
 
-function executeTool(service: BiService, name: string, rawArguments: unknown): unknown {
+function executeTool(
+  service: BiService,
+  name: string,
+  rawArguments: unknown,
+  actor: BiActor,
+): unknown {
   if (name === 'bi_catalog') {
     const args = emptyArguments(rawArguments)
     rejectUnknownKeys(args, [], 'arguments')
@@ -317,18 +330,32 @@ function executeTool(service: BiService, name: string, rawArguments: unknown): u
     if (question.length > 1000) {
       throw new McpInputError('Вопрос длиннее 1000 символов')
     }
-    return service.ask(question, LOCAL_OWNER)
+    return service.ask(question, actor)
   }
   if (name === 'bi_query') {
     const args = emptyArguments(rawArguments)
-    return service.query(parseQueryInput(args), LOCAL_OWNER)
+    return service.query(parseQueryInput(args), actor)
   }
   if (name === 'bi_pulse') {
     const args = emptyArguments(rawArguments)
     rejectUnknownKeys(args, ['period'], 'arguments')
-    return service.pulse(parsePeriod(args.period), LOCAL_OWNER)
+    return service.pulse(parsePeriod(args.period), actor)
   }
   throw new McpInputError(`Инструмент «${name}» не найден`)
+}
+
+/** Локальный актор MCP по роли (owner — локальный владелец, viewer получает RLS/CLS). */
+export function mcpActorForRole(role: BiRole): BiActor {
+  if (role === 'owner') {
+    return LOCAL_OWNER
+  }
+  return {
+    id: `mcp-${role}`,
+    login: `mcp-${role}`,
+    name: role === 'analyst' ? 'MCP (аналитик)' : 'MCP (наблюдатель)',
+    role,
+    workspaceId: 'default',
+  }
 }
 
 function toolResult(payload: unknown, isError = false): McpToolResult {
@@ -368,7 +395,11 @@ function negotiateProtocolVersion(params: unknown): string {
  * Обработка одного JSON-RPC сообщения MCP. Возвращает ответ или null для
  * нотификаций (без id), на которые по протоколу отвечать нельзя.
  */
-export function handleMcpMessage(service: BiService, message: unknown): JsonRpcResponse | null {
+export function handleMcpMessage(
+  service: BiService,
+  message: unknown,
+  actor: BiActor = LOCAL_OWNER,
+): JsonRpcResponse | null {
   if (!isRecord(message)) {
     return rpcError(null, -32600, 'Некорректный JSON-RPC запрос')
   }
@@ -417,7 +448,7 @@ export function handleMcpMessage(service: BiService, message: unknown): JsonRpcR
         return rpcError(validId, -32602, `Инструмент «${name}» не найден`)
       }
       try {
-        const payload = executeTool(service, name, params.arguments)
+        const payload = executeTool(service, name, params.arguments, actor)
         return rpcResult(validId, toolResult(payload))
       } catch (error) {
         if (error instanceof McpInputError) {
@@ -435,12 +466,16 @@ export function handleMcpMessage(service: BiService, message: unknown): JsonRpcR
 }
 
 /** Удобная обёртка для stdio-строки: ошибка JSON даёт JSON-RPC -32700. */
-export function handleMcpLine(service: BiService, line: string): JsonRpcResponse | null {
+export function handleMcpLine(
+  service: BiService,
+  line: string,
+  actor: BiActor = LOCAL_OWNER,
+): JsonRpcResponse | null {
   let parsed: unknown
   try {
     parsed = JSON.parse(line) as unknown
   } catch {
     return rpcError(null, -32700, 'Некорректный JSON')
   }
-  return handleMcpMessage(service, parsed)
+  return handleMcpMessage(service, parsed, actor)
 }

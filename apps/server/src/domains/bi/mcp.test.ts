@@ -13,10 +13,11 @@ import {
   handleMcpLine,
   handleMcpMessage,
   MCP_PROTOCOL_VERSION,
+  mcpActorForRole,
   type JsonRpcResponse,
   type McpToolResult,
 } from './mcp.js'
-import { BiService } from './service.js'
+import { BiService, LOCAL_OWNER } from './service.js'
 
 const NOW = Date.parse('2026-12-17T12:00:00.000Z')
 
@@ -229,6 +230,30 @@ describe('BI MCP: инструменты чтения', () => {
       expect(card.value).toBeNull()
       expect(String(card.reason).length).toBeGreaterThan(0)
     }
+  })
+
+  it('роль MCP применяется к запросам и попадает в аудит как mcp-<роль>', () => {
+    const viewer = mcpActorForRole('viewer')
+    expect(viewer).toMatchObject({ role: 'viewer', login: 'mcp-viewer' })
+    const response = handleMcpMessage(
+      service,
+      {
+        jsonrpc: '2.0',
+        id: 21,
+        method: 'tools/call',
+        params: {
+          name: 'bi_query',
+          arguments: { metric: 'sales.revenue', period: { kind: 'LAST_DAYS', days: 7 } },
+        },
+      },
+      viewer,
+    )
+    expect(response?.error).toBeUndefined()
+    const audit = service.listAudit(LOCAL_OWNER, 50)
+    expect(audit.some((entry) => entry.login === 'mcp-viewer' && entry.action === 'query')).toBe(
+      true,
+    )
+    expect(mcpActorForRole('owner')).toBe(LOCAL_OWNER)
   })
 })
 

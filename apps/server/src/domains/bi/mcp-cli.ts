@@ -7,8 +7,9 @@
 
 import { createInterface } from 'node:readline'
 
-import { handleMcpLine } from './mcp.js'
+import { handleMcpLine, mcpActorForRole } from './mcp.js'
 import { BiService } from './service.js'
+import type { BiRole } from './types.js'
 
 function argValue(flag: string): string | null {
   const index = process.argv.indexOf(flag)
@@ -17,6 +18,15 @@ function argValue(flag: string): string | null {
 
 function main(): void {
   const registryArg = argValue('--registry')
+  const roleArg = argValue('--role') ?? process.env.BI_MCP_ROLE ?? 'owner'
+  const role = roleArg.trim().toLowerCase()
+  if (role !== 'owner' && role !== 'analyst' && role !== 'viewer') {
+    process.stderr.write(
+      `[bi:mcp] неизвестная роль «${roleArg}»: допустимо owner, analyst или viewer\n`,
+    )
+    process.exit(1)
+  }
+  const actor = mcpActorForRole(role as BiRole)
   let service: BiService
   try {
     service = new BiService(registryArg == null ? {} : { registryPath: registryArg })
@@ -39,7 +49,7 @@ function main(): void {
     if (trimmed.length === 0) {
       return
     }
-    const response = handleMcpLine(service, trimmed)
+    const response = handleMcpLine(service, trimmed, actor)
     if (response != null) {
       process.stdout.write(`${JSON.stringify(response)}\n`)
     }

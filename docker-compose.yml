@@ -265,6 +265,13 @@ services:
       <<: *common-env
       PORT: 4008
       BI_REGISTRY_PATH: ${BI_REGISTRY_PATH:-}
+      # Метаданные BI (пользователи, дашборды, аудит) — отдельная SQLite в томе.
+      BI_META_DB_PATH: ${BI_META_DB_PATH:-/data/bi-meta.sqlite}
+      # Ad-hoc SQL-консоль по умолчанию выключена (включать осознанно: BI_ADHOC_SQL=1).
+      BI_ADHOC_SQL: ${BI_ADHOC_SQL:-0}
+      BI_CACHE_TTL_MS: ${BI_CACHE_TTL_MS:-30000}
+      # Синхронизировать REST-источники при старте (по умолчанию нет — см. pnpm bi:sync).
+      BI_SYNC_ON_START: ${BI_SYNC_ON_START:-0}
       # BI не пишет в бизнес-БД Pythia: health-проверка только читает её.
       PYTHIA_DB_READONLY: '1'
     volumes:

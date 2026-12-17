@@ -43,6 +43,9 @@ docker compose up -d --build
 | `GATEWAY_INTROSPECTION`                        | выключено в production       | вернуть интроспекцию для отладки                                                                                          |
 | `COLLECT_TOKEN`                                | не задан                     | если задан, мутация `collectNow` принимает только запрос с заголовком `x-collect-token`                                   |
 | `BI_PORT` · `BI_REGISTRY_PATH`                 | `4008` · пусто               | порт подграфы `bi` и путь к JSON-реестру метрик клиента (metrics-as-code); пусто — демо-набор продаж, [docs/BI.md](BI.md) |
+| `BI_META_DB_PATH`                              | `bi-meta.sqlite` у реестра   | метаданные BI: пользователи, сессии, дашборды, аудит (отдельная база, не `pythia.db`)                                     |
+| `BI_ADHOC_SQL`                                 | `0`                          | read-only SQL-консоль для владельца/аналитика; по умолчанию выключена, включать осознанно                                 |
+| `BI_CACHE_TTL_MS` · `BI_SYNC_ON_START`         | `30000` · `0`                | TTL кэша ответов BI (роль/пространство/рамка) и синхронизация REST-источников при старте                                  |
 
 Полный список с комментариями — в [`.env.example`](../.env.example).
 
@@ -54,6 +57,7 @@ docker compose up -d --build
 | Тело запроса           | больше 1 МБ — 413 `PAYLOAD_TOO_LARGE` до разбора GraphQL                                                                                                                                                          |
 | Глубина и сложность    | превышение пределов — отказ `TOO_COMPLEX`; цепочки полей во фрагментах раскрываются и считаются                                                                                                                   |
 | Запуск сбора           | задайте `COLLECT_TOKEN`: без него запуск сбора открыт всем                                                                                                                                                        |
+| BI и токены            | `Authorization`/`X-BI-Token` шлюз пробрасывает только в подграфу `bi`; BI-запросы и запросы с токеном идут мимо кэша ответов шлюза (кэш BI учитывает роль/пространство); ad-hoc SQL выключен по умолчанию         |
 | Заголовки замеров      | `X-Bypass-RateLimit`, `X-Bypass-Cache` действуют только вне `NODE_ENV=production`                                                                                                                                 |
 
 Открыто намеренно: `/graphql` на чтение, `/share` и `/og/answer.svg` (ссылка и карточка ответа), `/monitoring` и `/health` — операционная сводка без секретов. `/metrics` наружу не проксируется.
@@ -88,7 +92,9 @@ node scripts/backup-db.mjs                                 # вне Docker: ба
 pnpm verify        # формат, lint, типы, тесты, сборка, smoke API и интерфейса
 pnpm smoke:api     # глубокий запрос через шлюз: вложенность, фильтры, полнотекстовый поиск, пагинация
 pnpm smoke:web     # обход всех экранов в браузере в двух размерах: консоль, ответы GraphQL, ошибки
-pnpm bi:demo       # BI-контур B0: каталог metrics-as-code и ответы с provenance (--ask «…», --json)
+pnpm bi:demo       # BI-контур: каталог metrics-as-code и ответы с provenance (--ask «…», --json)
+pnpm bi:pilot      # скачать пилот BI из интернета: OWID energy-data + World Bank → SQLite и реестр
+pnpm bi:sync       # материализовать REST-источники реестра BI в локальный SQLite-кэш
 pnpm benchmark     # замер latency и rps (BENCH_LABEL, BENCH_BYPASS_CACHE=1)
 pnpm demo:resilience   # отказ источника → изоляция → размыкатель → выздоровление
 pnpm oracle:weekly     # сводка журнала вопросов за 7 дней и топ-20 молчаний → reports/femida/weekly.md (--days N, --out путь)

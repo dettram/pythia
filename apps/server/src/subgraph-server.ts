@@ -26,7 +26,7 @@ export async function startSubgraph(config: SubgraphConfig): Promise<void> {
   })
   await server.start()
 
-  app.use('/graphql', expressMiddleware(server, { context: async () => createContext() }))
+  app.use('/graphql', expressMiddleware(server, { context: async ({ req }) => createContext(req) }))
 
   app.get('/health', (_req, res) => {
     let dbOk = true

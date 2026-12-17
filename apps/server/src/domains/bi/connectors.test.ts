@@ -24,7 +24,7 @@ const DATA_ROWS: Array<[string, string, number, number]> = [
 ]
 
 function definition(
-  kind: 'csv' | 'sqlite',
+  kind: 'csv' | 'sqlite' | 'rest',
   patch: Partial<BiSourceDefinition> = {},
 ): BiSourceDefinition {
   return {
@@ -272,6 +272,35 @@ describe('SQLite-источник', () => {
     }
     expect(error).toBeInstanceOf(BiSourceError)
     expect((error as BiSourceError).code).toBe('UNSUPPORTED_KIND')
+  })
+})
+
+describe('REST-источник (локальный кэш SQLite)', () => {
+  it('отсутствующий кэш — BiSourceError с подсказкой о синхронизации и без пути', () => {
+    const def = definition('rest', { path: 'missing-rest-cache.sqlite' })
+    let error: unknown
+    try {
+      openBiSource(def, { baseDir: dir })
+    } catch (caught) {
+      error = caught
+    }
+    expect(error).toBeInstanceOf(BiSourceError)
+    expect((error as BiSourceError).code).toBe('SOURCE_UNAVAILABLE')
+    expect((error as BiSourceError).message).toBe(
+      'Кэш REST-источника не найден — выполните синхронизацию (bi:sync)',
+    )
+    expect((error as BiSourceError).message).not.toContain(dir)
+    expect((error as BiSourceError).message).not.toContain('missing')
+  })
+
+  it('читает существующий кэш SQLite как обычный источник (только чтение)', () => {
+    const handle = openBiSource(definition('rest', { path: 'sales.sqlite' }), { baseDir: dir })
+    try {
+      expect(handle.bounds()).toEqual({ min: '2026-12-01', max: '2026-12-15' })
+      expect(handle.get<{ cnt: number }>('SELECT COUNT(*) AS cnt FROM "sales"', [])?.cnt).toBe(4)
+    } finally {
+      handle.close()
+    }
   })
 })
 

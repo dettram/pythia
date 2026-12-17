@@ -56,6 +56,7 @@ const SCREENS = [
   { hash: '#source/geo' },
   { hash: '#source/energy' },
   { hash: '#source/finance' },
+  { hash: '#analytics' },
   { hash: '#monitor' },
 ]
 
@@ -77,7 +78,8 @@ const ERROR_TITLES = [
 const STATE_SELECTOR = '.state--error, .oracle-empty'
 
 /** Содержимое экрана: строки списков, карточки, секции ответа, строки таблиц, трейсы. */
-const CONTENT_SELECTOR = '.rows li, .cards .card, .ask__panel, .wtable__row, .runs-row, .traces li'
+const CONTENT_SELECTOR =
+  '.rows li, .cards .card, .ask__panel, .wtable__row, .runs-row, .traces li, .bi-widget, .bi-pulse__card'
 
 /** Где искать Playwright на этой машине: явная переменная, затем каталог из PYTHIA_PLAYWRIGHT_DIR. */
 function resolvePlaywright() {

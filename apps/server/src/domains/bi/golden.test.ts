@@ -108,7 +108,7 @@ function refRange(period: BiPeriodInput): DateWindow {
   }
 }
 
-/** Предыдущее окно той же длины (как для change). */
+/** Предыдущее окно той же длины для дневных периодов (today/yesterday/lastDays). */
 function refPrevious(range: DateWindow): DateWindow {
   const length =
     Math.round(
@@ -116,6 +116,26 @@ function refPrevious(range: DateWindow): DateWindow {
         DAY_MS,
     ) + 1
   return { from: shiftDay(range.from, -length), to: shiftDay(range.to, -length) }
+}
+
+/** Предыдущий календарный период для month/year (ровно прошлый месяц/год). */
+function refPreviousForPeriod(period: BiPeriodInput, range: DateWindow): DateWindow {
+  if (period.kind === 'month') {
+    const year = period.year ?? 2026
+    const month = period.month ?? 12
+    const prevYear = month === 1 ? year - 1 : year
+    const prevMonth = month === 1 ? 12 : month - 1
+    const last = new Date(Date.UTC(prevYear, prevMonth, 0)).getUTCDate()
+    return {
+      from: `${prevYear}-${pad2(prevMonth)}-01`,
+      to: `${prevYear}-${pad2(prevMonth)}-${pad2(last)}`,
+    }
+  }
+  if (period.kind === 'year') {
+    const year = (period.year ?? 2026) - 1
+    return { from: `${year}-01-01`, to: `${year}-12-31` }
+  }
+  return refPrevious(range)
 }
 
 let tempDir = ''
@@ -230,7 +250,7 @@ function refChange(
   filters: readonly RefFilter[] = [],
 ): number | null {
   const current = refValue(metric, period, filters)
-  const previous = refValueForRange(metric, refPrevious(refRange(period)), filters)
+  const previous = refValueForRange(metric, refPreviousForPeriod(period, refRange(period)), filters)
   if (current == null || previous == null || previous === 0) return null
   return ((current - previous) / Math.abs(previous)) * 100
 }
@@ -1206,7 +1226,7 @@ describe('BI golden: структурный biQuery, provenance и ошибки'
     expect(answer.provenance.params).toEqual([
       '2026-11-01',
       '2026-11-30~',
-      '2026-10-02',
+      '2026-10-01',
       '2026-10-31~',
     ])
     expect(answer.provenance.sql).not.toContain('2026-11-01')

@@ -12,6 +12,45 @@ export const biTypeDefs = gql`
     biQuery(input: BiQueryInput!): BiAnswer!
     "Вопрос словами по реестру BI; детерминированный разбор без LLM."
     biAsk(question: String!): BiAsking!
+    "Пульс показателей: значение за период, изменение к предыдущему и краткая сводка."
+    biPulse(period: BiPeriodInput): [BiPulseCard!]!
+    "Дашборды рабочего пространства текущего пользователя."
+    biDashboards: [BiDashboard!]!
+    "Дашборд по идентификатору (в пределах рабочего пространства)."
+    biDashboard(id: ID!): BiDashboard
+    "Детальные строки под рамкой — drill-down до исходных записей (read-only, лимит строк)."
+    biDrill(input: BiQueryInput!, limit: Int = 50): BiDrillResult!
+    "Журнал действий BI (владелец), от новых к старым."
+    biAudit(limit: Int = 50): [BiAuditEntry!]!
+    "Ad-hoc SQL только на чтение (аналитик/владелец, если BI_ADHOC_SQL=1)."
+    biSql(sql: String!, sourceId: String, limit: Int = 100): BiSqlResult!
+    "Состояние входа: нужна ли аутентификация и кто текущий пользователь."
+    biAuthState: BiAuthState!
+    "Рабочие пространства (владелец)."
+    biWorkspaces: [BiWorkspace!]!
+    "Пользователи рабочего пространства (владелец)."
+    biUsers: [BiUser!]!
+  }
+
+  type Mutation {
+    "Создать дашборд (владелец/аналитик)."
+    biCreateDashboard(input: BiDashboardInput!): BiDashboard!
+    "Обновить дашборд (владелец/аналитик)."
+    biUpdateDashboard(id: ID!, input: BiDashboardInput!): BiDashboard!
+    "Удалить дашборд (владелец/аналитик)."
+    biDeleteDashboard(id: ID!): Boolean!
+    "Вход по логину и паролю; возвращает токен сессии."
+    biLogin(login: String!, password: String!): BiLoginResult!
+    "Выход: удалить текущую сессию."
+    biLogout: Boolean!
+    "Первый запуск: создать владельца, пока пользователей нет."
+    biSetupOwner(login: String!, password: String!, name: String!): BiLoginResult!
+    "Создать пользователя в рабочем пространстве (владелец)."
+    biCreateUser(login: String!, password: String!, name: String!, role: BiRole!): BiUser!
+    "Сменить роль пользователя (владелец)."
+    biSetUserRole(userId: ID!, role: BiRole!): BiUser!
+    "Создать рабочее пространство (владелец)."
+    biCreateWorkspace(name: String!): BiWorkspace!
   }
 
   "Каталог BI-реестра (metrics-as-code)."
@@ -49,6 +88,15 @@ export const biTypeDefs = gql`
     "Измерения, по которым можно фильтровать и строить разрез."
     dimensions: [String!]!
     freshness: String
+    "Цель показателя для карточки metrics store; null — не задана."
+    goal: BiGoal
+  }
+
+  "Цель показателя: направление и целевое значение."
+  type BiGoal {
+    target: Float!
+    "up | down"
+    direction: String!
   }
 
   "Измерение BI-источника."
@@ -193,5 +241,175 @@ export const biTypeDefs = gql`
     answer: BiAnswer
     reason: String
     frame: BiFrame
+  }
+
+  "Карточка пульса показателя (metrics store B1)."
+  type BiPulseCard {
+    metric: String!
+    label: String!
+    value: String
+    rawValue: Float
+    unit: String
+    changePct: Float
+    "up | down | flat; null — изменения нет или данных мало."
+    direction: String
+    "Краткая детерминированная сводка по показателю."
+    summary: String!
+    periodLabel: String!
+    goal: BiGoal
+    "Прогресс к цели, %; null — цели нет."
+    goalProgressPct: Float
+    status: BiAnswerStatus!
+    reason: String
+  }
+
+  enum BiRole {
+    OWNER
+    ANALYST
+    VIEWER
+  }
+
+  enum BiWidgetKind {
+    KPI
+    BAR
+    LINE
+    TABLE
+  }
+
+  enum BiWidgetSize {
+    HALF
+    FULL
+  }
+
+  "Пользователь BI-контура."
+  type BiUser {
+    id: ID!
+    workspaceId: ID!
+    login: String!
+    name: String!
+    role: BiRole!
+  }
+
+  "Рабочее пространство BI."
+  type BiWorkspace {
+    id: ID!
+    name: String!
+    createdAt: String!
+    userCount: Int!
+    dashboardCount: Int!
+  }
+
+  "Состояние входа и режима BI-контура."
+  type BiAuthState {
+    "Есть ли пользователи: true — нужен вход; false — локальный режим владельца."
+    authRequired: Boolean!
+    "Текущий пользователь; null — вход не выполнен."
+    currentUser: BiUser
+    "Можно ли создать первого владельца (пользователей ещё нет)."
+    canSetupOwner: Boolean!
+    "Включена ли SQL-консоль (BI_ADHOC_SQL=1)."
+    adhocSqlEnabled: Boolean!
+  }
+
+  "Итог входа/создания владельца."
+  type BiLoginResult {
+    token: String!
+    user: BiUser!
+  }
+
+  "Вход для сохранения дашборда."
+  input BiDashboardInput {
+    title: String!
+    description: String
+    "Глобальные фильтры дашборда (применяются к виджетам, где измерение доступно)."
+    filters: [BiFilterInput!]
+    widgets: [BiWidgetInput!]!
+  }
+
+  "Виджет дашборда на входе."
+  input BiWidgetInput {
+    id: ID
+    title: String!
+    kind: BiWidgetKind!
+    query: BiQueryInput!
+    size: BiWidgetSize = HALF
+  }
+
+  "Виджет дашборда."
+  type BiWidget {
+    id: ID!
+    title: String!
+    kind: BiWidgetKind!
+    query: BiQuerySpec!
+    size: BiWidgetSize!
+  }
+
+  "Сохранённый семантический запрос виджета."
+  type BiQuerySpec {
+    metric: String!
+    period: BiPeriod!
+    filters: [BiAppliedFilter!]!
+    groupBy: String
+    limit: Int!
+    action: BiAction!
+    order: BiRankOrder!
+  }
+
+  "Дашборд BI-контура."
+  type BiDashboard {
+    id: ID!
+    workspaceId: ID!
+    title: String!
+    description: String
+    filters: [BiAppliedFilter!]!
+    widgets: [BiWidget!]!
+    createdAt: String!
+    updatedAt: String!
+  }
+
+  "Колонка детальной выгрузки."
+  type BiDrillColumn {
+    id: String!
+    label: String!
+  }
+
+  "Drill-down: исходные строки под рамкой запроса."
+  type BiDrillResult {
+    status: BiAnswerStatus!
+    columns: [BiDrillColumn!]!
+    rows: [[String!]!]!
+    total: Int!
+    truncated: Boolean!
+    reason: String
+    provenance: BiProvenance!
+    meta: String!
+  }
+
+  "Результат ad-hoc SQL (read-only)."
+  type BiSqlResult {
+    status: BiAnswerStatus!
+    columns: [String!]!
+    rows: [[String!]!]!
+    rowCount: Int!
+    truncated: Boolean!
+    reason: String
+    ms: Int!
+    sql: String!
+  }
+
+  "Строка журнала аудита BI."
+  type BiAuditEntry {
+    id: ID!
+    createdAt: String!
+    login: String
+    role: String
+    action: String!
+    metric: String
+    question: String
+    sql: String
+    status: String
+    rowCount: Int
+    ms: Int
+    detail: String
   }
 `

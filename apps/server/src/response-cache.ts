@@ -64,6 +64,20 @@ function isCacheableQuery(query: unknown): boolean {
 }
 
 /**
+ * Запросы BI и любые запросы с токеном (Authorization / X-BI-Token) мимо
+ * кэша шлюза: ответ зависит от пользователя, роли и RLS/CLS-политик, а
+ * состояние входа меняется после входа/выхода. Свой кэш BI учитывает роль и
+ * рабочее пространство; шлюз такие ответы между пользователями не делит.
+ */
+function bypassCache(req: Request, payload: CacheablePayload): boolean {
+  const authorization = req.get('authorization') ?? req.get('x-bi-token')
+  if (authorization != null && authorization.trim().length > 0) {
+    return true
+  }
+  return typeof payload.query === 'string' && /\bbi[A-Z]\w*/.test(payload.query)
+}
+
+/**
  * Есть ли GraphQL-ошибки в ответе: смотрим верхнеуровневое поле errors, а не подстроку
  * в теле — иначе ключ данных, буквально названный «errors», выглядит ошибкой.
  */
@@ -173,6 +187,11 @@ export function graphqlResponseCache(req: Request, res: Response, next: NextFunc
   }
   const payload = req.body as CacheablePayload | undefined
   if (!payload || !isCacheableQuery(payload.query)) {
+    next()
+    return
+  }
+  if (bypassCache(req, payload)) {
+    res.setHeader('X-Cache', 'BYPASS')
     next()
     return
   }

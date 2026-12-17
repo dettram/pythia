@@ -7,7 +7,7 @@ import type { ComponentType } from 'react'
  * экрана появляются сами.
  */
 
-export type PrimaryId = 'home' | 'ask' | 'sources' | 'monitor'
+export type PrimaryId = 'home' | 'ask' | 'sources' | 'monitor' | 'analytics'
 
 export interface PrimaryEntry {
   id: PrimaryId
@@ -18,6 +18,7 @@ export interface PrimaryEntry {
 export const PRIMARY: readonly PrimaryEntry[] = [
   { id: 'home', label: 'Обзор' },
   { id: 'ask', label: 'Спросить' },
+  { id: 'analytics', label: 'Аналитика' },
   { id: 'sources', label: 'Источники' },
   { id: 'monitor', label: 'Мониторинг' },
 ]
@@ -204,7 +205,7 @@ export function parseHash(hash: string): WebRoute {
   if (legacy) {
     return { primary: 'sources', source: legacy.id, params }
   }
-  if (path === 'ask' || path === 'monitor') {
+  if (path === 'ask' || path === 'monitor' || path === 'analytics') {
     return { primary: path, source: null, params }
   }
   if (path === 'sources' || path.startsWith('source/')) {

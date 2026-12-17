@@ -8,14 +8,19 @@
 
 import type {
   BiAggregateSpec,
+  BiColumnPolicy,
   BiColumnType,
   BiDefinition,
   BiDimensionDefinition,
   BiDimensionValueDefinition,
+  BiGoal,
   BiMetricDefinition,
   BiPeriodInput,
   BiPeriodKind,
+  BiPolicies,
   BiRatioSpec,
+  BiRole,
+  BiRowPolicy,
   BiSimpleAggregateOp,
   BiSourceDefinition,
   BiSourceKind,
@@ -23,8 +28,12 @@ import type {
 } from './types.js'
 
 const ID_PATTERN = /^[a-z][a-z0-9_.-]*$/
-const SOURCE_KINDS: readonly BiSourceKind[] = ['csv', 'sqlite']
+const SOURCE_KINDS: readonly BiSourceKind[] = ['csv', 'sqlite', 'rest']
 const COLUMN_TYPES: readonly BiColumnType[] = ['text', 'date', 'integer', 'real']
+const BI_ROLES: readonly BiRole[] = ['owner', 'analyst', 'viewer']
+const GOAL_DIRECTIONS: readonly BiGoal['direction'][] = ['up', 'down']
+const URL_PATTERN = /^https?:\/\//i
+const REST_ONLY_SOURCE_FIELDS = ['url', 'dataPath', 'fieldMap'] as const
 const AGGREGATE_OPS: readonly BiSimpleAggregateOp[] = [
   'sum',
   'avg',
@@ -114,6 +123,89 @@ function readStringList(
   })
 }
 
+function rejectUnknownKeys(
+  value: Record<string, unknown>,
+  allowed: readonly string[],
+  path: string,
+  what: string,
+): void {
+  for (const key of Object.keys(value)) {
+    if (!allowed.includes(key)) {
+      fail(`${what}: неизвестное поле «${key}»`, `${path}.${key}`)
+    }
+  }
+}
+
+function readColumnLabels(
+  raw: unknown,
+  path: string,
+  what: string,
+  columns: Record<string, BiColumnType>,
+): Record<string, string> | undefined {
+  if (raw === undefined || raw === null) return undefined
+  if (!isRecord(raw)) {
+    fail(`${what}: columnLabels должен быть объектом подписей колонок`, path)
+  }
+  const labels: Record<string, string> = {}
+  for (const [column, label] of Object.entries(raw)) {
+    if (!(column in columns)) {
+      fail(`${what}: подпись задана для неизвестной колонки «${column}»`, `${path}.${column}`)
+    }
+    if (typeof label !== 'string' || label.trim() === '') {
+      fail(`${what}: подпись колонки «${column}» должна быть непустой строкой`, `${path}.${column}`)
+    }
+    labels[column] = label
+  }
+  return labels
+}
+
+function readFieldMap(
+  raw: unknown,
+  path: string,
+  what: string,
+  columns: Record<string, BiColumnType>,
+): Record<string, string> | undefined {
+  if (raw === undefined || raw === null) return undefined
+  if (!isRecord(raw)) {
+    fail(`${what}: fieldMap должен быть объектом сопоставления колонок`, path)
+  }
+  const map: Record<string, string> = {}
+  for (const [column, field] of Object.entries(raw)) {
+    if (!(column in columns)) {
+      fail(`${what}: fieldMap ссылается на неизвестную колонку «${column}»`, `${path}.${column}`)
+    }
+    if (typeof field !== 'string' || field.trim() === '') {
+      fail(
+        `${what}: поле JSON для колонки «${column}» должно быть непустой строкой`,
+        `${path}.${column}`,
+      )
+    }
+    map[column] = field
+  }
+  return map
+}
+
+function readRoles(value: unknown, path: string, what: string): BiRole[] {
+  if (value === undefined || value === null) {
+    fail(`${what}: роли не заданы`, path)
+  }
+  if (!Array.isArray(value)) fail(`${what}: роли должны быть массивом`, path)
+  if (value.length === 0) fail(`${what}: список ролей не может быть пустым`, path)
+  const seen = new Set<BiRole>()
+  return value.map((item, index) => {
+    const itemPath = `${path}[${index}]`
+    if (typeof item !== 'string' || !BI_ROLES.includes(item as BiRole)) {
+      fail(`${what}: роль должна быть owner, analyst или viewer`, itemPath)
+    }
+    const role = item as BiRole
+    if (seen.has(role)) {
+      fail(`${what}: роль «${role}» перечислена дважды`, itemPath)
+    }
+    seen.add(role)
+    return role
+  })
+}
+
 function readOptionalYear(value: unknown, path: string): number | undefined {
   if (value === undefined || value === null) return undefined
   if (
@@ -185,7 +277,7 @@ function validateSources(raw: unknown): {
     const label = readNonEmptyString(item.label, `${path}.label`, `Источник «${id}»: подпись`)
     const kindRaw = item.kind
     if (typeof kindRaw !== 'string' || !SOURCE_KINDS.includes(kindRaw as BiSourceKind)) {
-      fail(`Источник «${id}»: вид должен быть csv или sqlite`, `${path}.kind`)
+      fail(`Источник «${id}»: вид должен быть csv, sqlite или rest`, `${path}.kind`)
     }
     const kind = kindRaw as BiSourceKind
     const sourcePath = readNonEmptyString(item.path, `${path}.path`, `Источник «${id}»: путь`)
@@ -222,6 +314,36 @@ function validateSources(raw: unknown): {
         `${path}.timeColumn`,
       )
     }
+    const columnLabels = readColumnLabels(
+      item.columnLabels,
+      `${path}.columnLabels`,
+      `Источник «${id}»`,
+      columns,
+    )
+    let url: string | undefined
+    let dataPath: string | undefined
+    let fieldMap: Record<string, string> | undefined
+    if (kind === 'rest') {
+      const urlRaw = item.url
+      if (typeof urlRaw !== 'string' || urlRaw.trim() === '') {
+        fail(`Источник «${id}»: для вида rest нужен url`, `${path}.url`)
+      }
+      if (!URL_PATTERN.test(urlRaw) || urlRaw.replace(URL_PATTERN, '').trim() === '') {
+        fail(
+          `Источник «${id}»: url должен начинаться с http:// или https:// и содержать адрес`,
+          `${path}.url`,
+        )
+      }
+      url = urlRaw
+      dataPath = readOptionalString(item.dataPath, `${path}.dataPath`, `Источник «${id}»: dataPath`)
+      fieldMap = readFieldMap(item.fieldMap, `${path}.fieldMap`, `Источник «${id}»`, columns)
+    } else {
+      for (const key of REST_ONLY_SOURCE_FIELDS) {
+        if (item[key] !== undefined && item[key] !== null) {
+          fail(`Источник «${id}»: поле «${key}» допустимо только для вида rest`, `${path}.${key}`)
+        }
+      }
+    }
     const freshness = readOptionalString(
       item.freshness,
       `${path}.freshness`,
@@ -232,9 +354,13 @@ function validateSources(raw: unknown): {
       label,
       kind,
       path: sourcePath,
+      ...(url === undefined ? {} : { url }),
+      ...(dataPath === undefined ? {} : { dataPath }),
+      ...(fieldMap === undefined ? {} : { fieldMap }),
       table,
       timeColumn,
       columns,
+      ...(columnLabels === undefined ? {} : { columnLabels }),
       ...(freshness === undefined ? {} : { freshness }),
     }
     sources.push(source)
@@ -380,6 +506,128 @@ function validateRatio(
   return { numerator, denominator, scale: raw.scale }
 }
 
+function validateGoal(raw: unknown, path: string, metricId: string): BiGoal | undefined {
+  if (raw === undefined || raw === null) return undefined
+  const what = `Метрика «${metricId}»: цель`
+  if (!isRecord(raw)) fail(`${what} должна быть объектом { target, direction }`, path)
+  rejectUnknownKeys(raw, ['target', 'direction'], path, what)
+  const target = raw.target
+  if (typeof target !== 'number' || !Number.isFinite(target)) {
+    fail(`${what}: target должен быть конечным числом`, `${path}.target`)
+  }
+  const directionRaw = raw.direction
+  if (
+    typeof directionRaw !== 'string' ||
+    !GOAL_DIRECTIONS.includes(directionRaw as BiGoal['direction'])
+  ) {
+    fail(`${what}: direction должен быть up или down`, `${path}.direction`)
+  }
+  return { target, direction: directionRaw as BiGoal['direction'] }
+}
+
+function validatePolicies(
+  raw: unknown,
+  sources: BiSourceDefinition[],
+  dimensionsById: Map<string, BiDimensionDefinition>,
+): BiPolicies | undefined {
+  if (raw === undefined || raw === null) return undefined
+  if (!isRecord(raw)) fail('Реестр: policies должен быть объектом политик', 'policies')
+  rejectUnknownKeys(raw, ['rowPolicies', 'hiddenColumns'], 'policies', 'Реестр: policies')
+  let rowPolicies: BiRowPolicy[] | undefined
+  if (raw.rowPolicies !== undefined && raw.rowPolicies !== null) {
+    if (!Array.isArray(raw.rowPolicies)) {
+      fail('Реестр: policies.rowPolicies должен быть массивом политик', 'policies.rowPolicies')
+    }
+    const seenIds = new Set<string>()
+    rowPolicies = raw.rowPolicies.map((itemRaw, index) => {
+      const path = `policies.rowPolicies[${index}]`
+      if (!isRecord(itemRaw)) fail('Строковая политика должна быть объектом', path)
+      rejectUnknownKeys(itemRaw, ['id', 'dimension', 'values', 'roles'], path, 'Строковая политика')
+      const id = readNonEmptyString(itemRaw.id, `${path}.id`, 'Строковая политика: идентификатор')
+      if (seenIds.has(id)) {
+        fail(`Строковая политика «${id}» объявлена повторно`, `${path}.id`)
+      }
+      seenIds.add(id)
+      const dimensionId = readNonEmptyString(
+        itemRaw.dimension,
+        `${path}.dimension`,
+        `Строковая политика «${id}»: измерение`,
+      )
+      const dimension = dimensionsById.get(dimensionId)
+      if (!dimension) {
+        fail(
+          `Строковая политика «${id}» ссылается на неизвестное измерение «${dimensionId}»`,
+          `${path}.dimension`,
+        )
+      }
+      if (!Array.isArray(itemRaw.values)) {
+        fail(
+          `Строковая политика «${id}»: values должен быть массивом значений измерения`,
+          `${path}.values`,
+        )
+      }
+      if (itemRaw.values.length === 0) {
+        fail(`Строковая политика «${id}»: values не может быть пустым`, `${path}.values`)
+      }
+      const allowedValues = new Set(dimension.values.map((value) => value.value))
+      const seenValues = new Set<string>()
+      const values = itemRaw.values.map((valueRaw, valueIndex) => {
+        const valuePath = `${path}.values[${valueIndex}]`
+        if (typeof valueRaw !== 'string' || valueRaw.trim() === '') {
+          fail(`Строковая политика «${id}»: значение должно быть непустой строкой`, valuePath)
+        }
+        if (!allowedValues.has(valueRaw)) {
+          fail(
+            `Строковая политика «${id}»: значение «${valueRaw}» не описано в измерении «${dimensionId}»`,
+            valuePath,
+          )
+        }
+        if (seenValues.has(valueRaw)) {
+          fail(`Строковая политика «${id}»: значение «${valueRaw}» повторяется`, valuePath)
+        }
+        seenValues.add(valueRaw)
+        return valueRaw
+      })
+      const roles = readRoles(itemRaw.roles, `${path}.roles`, `Строковая политика «${id}»`)
+      return { id, dimension: dimensionId, values, roles }
+    })
+  }
+  let hiddenColumns: BiColumnPolicy[] | undefined
+  if (raw.hiddenColumns !== undefined && raw.hiddenColumns !== null) {
+    if (!Array.isArray(raw.hiddenColumns)) {
+      fail('Реестр: policies.hiddenColumns должен быть массивом политик', 'policies.hiddenColumns')
+    }
+    const seenIds = new Set<string>()
+    hiddenColumns = raw.hiddenColumns.map((itemRaw, index) => {
+      const path = `policies.hiddenColumns[${index}]`
+      if (!isRecord(itemRaw)) fail('Колоночная политика должна быть объектом', path)
+      rejectUnknownKeys(itemRaw, ['id', 'column', 'roles'], path, 'Колоночная политика')
+      const id = readNonEmptyString(itemRaw.id, `${path}.id`, 'Колоночная политика: идентификатор')
+      if (seenIds.has(id)) {
+        fail(`Колоночная политика «${id}» объявлена повторно`, `${path}.id`)
+      }
+      seenIds.add(id)
+      const column = readNonEmptyString(
+        itemRaw.column,
+        `${path}.column`,
+        `Колоночная политика «${id}»: колонка`,
+      )
+      if (!sources.some((source) => column in source.columns)) {
+        fail(
+          `Колоночная политика «${id}»: колонка «${column}» не описана ни в одном источнике`,
+          `${path}.column`,
+        )
+      }
+      const roles = readRoles(itemRaw.roles, `${path}.roles`, `Колоночная политика «${id}»`)
+      return { id, column, roles }
+    })
+  }
+  return {
+    ...(rowPolicies === undefined ? {} : { rowPolicies }),
+    ...(hiddenColumns === undefined ? {} : { hiddenColumns }),
+  }
+}
+
 function validateMetrics(
   raw: unknown,
   sourcesById: Map<string, BiSourceDefinition>,
@@ -419,6 +667,7 @@ function validateMetrics(
       `Метрика «${id}»: свежесть`,
     )
     const defaultPeriod = parseBiPeriod(item.defaultPeriod, `${path}.defaultPeriod`)
+    const goal = validateGoal(item.goal, `${path}.goal`, id)
 
     if (!Array.isArray(item.dimensions)) {
       fail(
@@ -471,6 +720,7 @@ function validateMetrics(
       dimensions: metricDimensions,
       version,
       ...(freshness === undefined ? {} : { freshness }),
+      ...(goal === undefined ? {} : { goal }),
     }
     metrics.push(metric)
     byId.set(id, metric)
@@ -491,6 +741,7 @@ export function validateBiDefinition(raw: unknown, baseDir: string): LoadedBiReg
   const { sources, byId: sourcesById } = validateSources(raw.sources)
   const { dimensions, byId: dimensionsById } = validateDimensions(raw.dimensions, sourcesById)
   const { metrics } = validateMetrics(raw.metrics, sourcesById, dimensionsById)
+  const policies = validatePolicies(raw.policies, sources, dimensionsById)
   const definition: BiDefinition = {
     version,
     name,
@@ -498,6 +749,7 @@ export function validateBiDefinition(raw: unknown, baseDir: string): LoadedBiReg
     sources,
     dimensions,
     metrics,
+    ...(policies === undefined ? {} : { policies }),
   }
   return { definition, baseDir }
 }
@@ -578,6 +830,7 @@ export interface BiCatalogMetric {
   synonyms: string[]
   dimensions: string[]
   freshness: string | null
+  goal: BiGoal | null
 }
 
 export interface BiCatalogInfo {
@@ -615,6 +868,7 @@ export function biCatalogInfo(def: BiDefinition): BiCatalogInfo {
       synonyms: [...metric.synonyms],
       dimensions: [...metric.dimensions],
       freshness: metric.freshness ?? null,
+      goal: metric.goal ? { ...metric.goal } : null,
     })),
     dimensions: def.dimensions.map((dimension) => ({
       id: dimension.id,

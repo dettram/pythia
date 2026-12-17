@@ -20,9 +20,11 @@ import {
 // навигации и адресов — в nav.ts; источники берутся оттуда же.
 const loadAsk = () => import('./screens/AskScreen')
 const loadMonitor = () => import('./screens/MonitorScreen')
+const loadAnalytics = () => import('./screens/AnalyticsScreen')
 
 const AskScreen = lazy(async () => ({ default: (await loadAsk()).AskScreen }))
 const MonitorScreen = lazy(async () => ({ default: (await loadMonitor()).MonitorScreen }))
+const AnalyticsScreen = lazy(async () => ({ default: (await loadAnalytics()).AnalyticsScreen }))
 
 const SOURCE_SCREENS = Object.fromEntries(
   SOURCES.map((entry) => [entry.id, lazy(entry.load)]),
@@ -47,6 +49,7 @@ export function App() {
     const preload = () => {
       void loadAsk()
       void loadMonitor()
+      void loadAnalytics()
       for (const entry of SOURCES) {
         void entry.load()
       }
@@ -132,6 +135,7 @@ export function App() {
         <Suspense fallback={<OracleLoader />}>
           {route.primary === 'home' && <HomeScreen />}
           {route.primary === 'ask' && <AskScreen />}
+          {route.primary === 'analytics' && <AnalyticsScreen />}
           {route.primary === 'sources' && <SourceScreen route={route} />}
           {route.primary === 'monitor' && <MonitorScreen />}
         </Suspense>

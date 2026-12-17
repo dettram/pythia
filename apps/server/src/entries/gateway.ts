@@ -119,11 +119,23 @@ async function startGateway(): Promise<void> {
   app.use(
     '/graphql',
     expressMiddleware(server, {
-      context: async ({ req, res }) =>
-        createGatewayContext(
+      context: async ({ req, res }) => {
+        const rawAuth = req.headers.authorization
+        const auth = Array.isArray(rawAuth) ? rawAuth[0] : rawAuth
+        const rawToken = req.headers['x-bi-token']
+        const token = Array.isArray(rawToken) ? rawToken[0] : rawToken
+        const biAuthorization =
+          typeof auth === 'string' && auth.trim().length > 0
+            ? auth.trim()
+            : typeof token === 'string' && token.trim().length > 0
+              ? `Bearer ${token.trim()}`
+              : undefined
+        return createGatewayContext(
           (req.body as { operationName?: string })?.operationName ?? 'anonymous',
           res.locals.cacheHit === true,
-        ),
+          biAuthorization,
+        )
+      },
     }),
   )
 

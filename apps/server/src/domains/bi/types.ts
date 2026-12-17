@@ -4,7 +4,7 @@
  * read-only источника. Только типы — без импортов доменов.
  */
 
-export type BiSourceKind = 'csv' | 'sqlite'
+export type BiSourceKind = 'csv' | 'sqlite' | 'rest'
 
 /** Тип колонки источника: text/date — TEXT, integer — INTEGER, real — REAL. */
 export type BiColumnType = 'text' | 'date' | 'integer' | 'real'
@@ -13,14 +13,22 @@ export interface BiSourceDefinition {
   id: string
   label: string
   kind: BiSourceKind
-  /** Путь к файлу относительно каталога реестра (или абсолютный — решает загрузчик). */
+  /** Путь к файлу относительно каталога реестра (или абсолютный). Для rest — файл кэша SQLite. */
   path: string
-  /** Имя таблицы: для sqlite — существующая таблица, для csv — имя загружаемой таблицы. */
+  /** Для kind = rest: URL JSON-источника (материализуется в кэш SQLite командой bi:sync). */
+  url?: string
+  /** Для rest: путь к массиву в JSON-ответе, например «data» или «result.results». */
+  dataPath?: string
+  /** Для rest: сопоставление колонка реестра → поле JSON-объекта (если имена различаются). */
+  fieldMap?: Record<string, string>
+  /** Имя таблицы: для sqlite/cache — существующая таблица, для csv — имя загружаемой таблицы. */
   table: string
   /** Колонка времени (YYYY-MM-DD или ISO-дата-время); по ней считаются периоды. */
   timeColumn: string
   /** Разрешённые колонки и их типы; всё, на что ссылаются метрики, обязано быть здесь. */
   columns: Record<string, BiColumnType>
+  /** Русские подписи колонок для drill-down и SQL-консоли (id → подпись). */
+  columnLabels?: Record<string, string>
   /** Ожидание свежести для пояснения и метаданных (например, «ежедневно до 06:00»). */
   freshness?: string
 }
@@ -74,6 +82,38 @@ export interface BiMetricDefinition {
   dimensions: string[]
   version: number
   freshness?: string
+  /** Необязательная цель показателя для карточек metrics store (B1). */
+  goal?: BiGoal
+}
+
+/** Роли BI-контура (B2). */
+export type BiRole = 'owner' | 'analyst' | 'viewer'
+
+export interface BiGoal {
+  target: number
+  /** Куда стремимся: рост (больше — лучше) или снижение (меньше — лучше). */
+  direction: 'up' | 'down'
+}
+
+/** Строковая политика доступа: роль видит только строки, где измерение в values. */
+export interface BiRowPolicy {
+  id: string
+  dimension: string
+  values: string[]
+  /** Роли, к которым применяется политика; нет — политика не активна. */
+  roles: BiRole[]
+}
+
+/** Колоночная политика: роль не видит колонку (в drill-down, SQL и метриках с ней). */
+export interface BiColumnPolicy {
+  id: string
+  column: string
+  roles: BiRole[]
+}
+
+export interface BiPolicies {
+  rowPolicies?: BiRowPolicy[]
+  hiddenColumns?: BiColumnPolicy[]
 }
 
 export type BiPeriodKind = 'today' | 'yesterday' | 'lastDays' | 'month' | 'year'
@@ -92,6 +132,8 @@ export interface BiDefinition {
   sources: BiSourceDefinition[]
   dimensions: BiDimensionDefinition[]
   metrics: BiMetricDefinition[]
+  /** Политики безопасности B2: row-level и column-level по ролям. */
+  policies?: BiPolicies
 }
 
 /** Нормализованная рамка BI-запроса (после проверки реестра и подстановки умолчаний). */
@@ -188,4 +230,115 @@ export interface LoadedBiRegistry {
   definition: BiDefinition
   /** Каталог, относительно которого разрешаются пути источников. */
   baseDir: string
+}
+
+// ---------- B1/B2: участники, дашборды, drill-down, SQL, аудит ----------
+
+export interface BiActor {
+  id: string
+  login: string
+  name: string
+  role: BiRole
+  workspaceId: string
+}
+
+export interface BiAuthUser {
+  id: string
+  workspaceId: string
+  login: string
+  name: string
+  role: BiRole
+}
+
+export interface BiWorkspaceRecord {
+  id: string
+  name: string
+  createdAt: string
+}
+
+export interface BiUserRecord extends BiAuthUser {
+  createdAt: string
+}
+
+export interface BiAuditRecord {
+  id: number
+  createdAt: string
+  workspaceId: string | null
+  userId: string | null
+  login: string | null
+  role: string | null
+  action: string
+  metric: string | null
+  question: string | null
+  sql: string | null
+  status: string | null
+  rowCount: number | null
+  ms: number | null
+  detail: string | null
+}
+
+export type BiWidgetKind = 'kpi' | 'bar' | 'line' | 'table'
+export type BiWidgetSize = 'half' | 'full'
+
+export interface BiWidgetDefinition {
+  id: string
+  title: string
+  kind: BiWidgetKind
+  query: BiQueryInput
+  size: BiWidgetSize
+}
+
+export interface BiDashboardDefinition {
+  id: string
+  workspaceId: string
+  title: string
+  description: string | null
+  filters: BiFilterInput[]
+  widgets: BiWidgetDefinition[]
+  createdAt: string
+  updatedAt: string
+  createdBy: string | null
+}
+
+export interface BiDrillColumn {
+  id: string
+  label: string
+}
+
+export interface BiDrillResult {
+  status: 'answer' | 'unknown'
+  columns: BiDrillColumn[]
+  rows: string[][]
+  total: number
+  truncated: boolean
+  reason?: string | null
+  provenance: BiProvenance
+  meta: string
+}
+
+export interface BiSqlResult {
+  status: 'answer' | 'unknown'
+  columns: string[]
+  rows: string[][]
+  rowCount: number
+  truncated: boolean
+  reason?: string | null
+  ms: number
+  sql: string
+}
+
+export interface BiPulseCard {
+  metric: string
+  label: string
+  value: string | null
+  rawValue: number | null
+  unit: string | null
+  changePct: number | null
+  direction: 'up' | 'down' | 'flat' | null
+  summary: string
+  periodLabel: string
+  goal: BiGoal | null
+  goalProgressPct: number | null
+  status: 'answer' | 'unknown'
+  reason: string | null
 }

@@ -39,23 +39,28 @@ describe('resolveBiPeriod', () => {
     const current = resolveBiPeriod({ kind: 'month' }, NOW)
     expect(current.period).toEqual({ kind: 'month', year: 2026, month: 12 })
     expect(current.range).toEqual({ from: '2026-12-01', to: '2026-12-31~' })
-    expect(current.previous).not.toBeNull()
+    expect(current.previous).toEqual({ from: '2026-11-01', to: '2026-11-30~' })
     expect(current.label).toBe('за декабрь 2026')
 
     const leap = resolveBiPeriod({ kind: 'month', year: 2024, month: 2 }, NOW)
     expect(leap.range).toEqual({ from: '2024-02-01', to: '2024-02-29~' })
+    expect(leap.previous).toEqual({ from: '2024-01-01', to: '2024-01-31~' })
     expect(leap.label).toBe('за февраль 2024')
+
+    const january = resolveBiPeriod({ kind: 'month', year: 2026, month: 1 }, NOW)
+    expect(january.previous).toEqual({ from: '2025-12-01', to: '2025-12-31~' })
   })
 
   it('year подставляет текущий год UTC и даёт границы года', () => {
     const current = resolveBiPeriod({ kind: 'year' }, NOW)
     expect(current.period).toEqual({ kind: 'year', year: 2026 })
     expect(current.range).toEqual({ from: '2026-01-01', to: '2026-12-31~' })
-    expect(current.previous).not.toBeNull()
+    expect(current.previous).toEqual({ from: '2025-01-01', to: '2025-12-31~' })
     expect(current.label).toBe('за 2026 год')
 
     const explicit = resolveBiPeriod({ kind: 'year', year: 2025 }, NOW)
     expect(explicit.range).toEqual({ from: '2025-01-01', to: '2025-12-31~' })
+    expect(explicit.previous).toEqual({ from: '2024-01-01', to: '2024-12-31~' })
     expect(explicit.label).toBe('за 2025 год')
   })
 })

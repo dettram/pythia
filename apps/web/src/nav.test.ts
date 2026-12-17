@@ -5,6 +5,7 @@ describe('parseHash', () => {
   it('первичные адреса уровней', () => {
     expect(parseHash('#home').primary).toBe('home')
     expect(parseHash('#ask').primary).toBe('ask')
+    expect(parseHash('#analytics').primary).toBe('analytics')
     expect(parseHash('#monitor').primary).toBe('monitor')
     expect(parseHash('').primary).toBe('home')
     expect(parseHash('#top').primary).toBe('home')
@@ -41,6 +42,7 @@ describe('routeToHash', () => {
 
   it('первичные уровни идут без параметров', () => {
     expect(routeToHash(parseHash('#ask'))).toBe('#ask')
+    expect(routeToHash(parseHash('#analytics'))).toBe('#analytics')
     expect(routeToHash(parseHash('#monitor'))).toBe('#monitor')
     expect(routeToHash(parseHash('#stories'))).toBe('#source/hn')
   })
@@ -58,8 +60,14 @@ describe('routeToHash', () => {
 })
 
 describe('реестры', () => {
-  it('первичный уровень: обзор, спросить, источники, мониторинг', () => {
-    expect(PRIMARY.map((entry) => entry.id)).toEqual(['home', 'ask', 'sources', 'monitor'])
+  it('первичный уровень: обзор, спросить, аналитика, источники, мониторинг', () => {
+    expect(PRIMARY.map((entry) => entry.id)).toEqual([
+      'home',
+      'ask',
+      'analytics',
+      'sources',
+      'monitor',
+    ])
   })
 
   it('у каждого источника есть адрес и ленивая загрузка', () => {

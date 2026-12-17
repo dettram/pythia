@@ -121,6 +121,34 @@ describe('graphqlResponseCache', () => {
     expect(onNext).toHaveBeenCalledTimes(1)
   })
 
+  it('запросы BI и запросы с токеном идут мимо кэша шлюза (BYPASS)', () => {
+    const biDoc = 'query BiAuthState { biAuthState { authRequired currentUser { login } } }'
+    const first = makeRes()
+    const onNextFirst = makeNext()
+    graphqlResponseCache(makeReq({ query: biDoc }), first.res, onNextFirst)
+    expect(onNextFirst).toHaveBeenCalledTimes(1)
+    expect(first.headers.get('x-cache')).toBe('BYPASS')
+    first.res.send(JSON.stringify({ data: { biAuthState: { authRequired: false } } }))
+
+    const second = makeRes()
+    const onNextSecond = makeNext()
+    graphqlResponseCache(makeReq({ query: biDoc }), second.res, onNextSecond)
+    expect(onNextSecond).toHaveBeenCalledTimes(1)
+    expect(second.headers.get('x-cache')).toBe('BYPASS')
+
+    for (const header of ['authorization', 'x-bi-token']) {
+      const authed = makeRes()
+      const onNext = makeNext()
+      graphqlResponseCache(
+        makeReq({ query: QUERY_A }, { [header]: 'Bearer secret' }),
+        authed.res,
+        onNext,
+      )
+      expect(onNext).toHaveBeenCalledTimes(1)
+      expect(authed.headers.get('x-cache')).toBe('BYPASS')
+    }
+  })
+
   it('обход X-Bypass-Cache даёт заголовок X-Cache: BYPASS (пункт 23)', () => {
     const { res, headers } = makeRes()
     const onNext = makeNext()

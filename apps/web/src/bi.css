@@ -1,0 +1,910 @@
+/* ==========================================================================
+   Экран «Аналитика» BI-контура Pythia. Только токены канона Beat Flow
+   (поверхности «Графит / Фарфор / Бумага», акценты, статусы); новых цветов,
+   градиентов и декоративного шума нет. styles.css не трогаем.
+   ========================================================================== */
+
+.bi {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.bi-block {
+  margin-bottom: 18px;
+}
+
+.bi-block__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.bi-account {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.bi-account__user {
+  color: var(--text-soft);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.bi__sections {
+  margin-bottom: 16px;
+}
+
+.bi-hint {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.bi-note {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.bi-note--inline {
+  margin: 0;
+  flex: 1 1 220px;
+}
+
+.bi-meta {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bi-error {
+  margin: 8px 0;
+  color: var(--danger);
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+.bi-errorbox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.bi-errorbox .state {
+  margin: 0;
+}
+
+.bi-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bi-actions--center {
+  justify-content: center;
+  margin-bottom: 16px;
+}
+
+.bi-btn-sm {
+  height: 30px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+/* ---------- Поля и формы ---------- */
+
+.bi-control {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.bi-control--grow {
+  flex: 1 1 200px;
+}
+
+.bi-input {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  padding: 0 10px;
+  background: var(--well);
+  border: 1px solid var(--hair-2);
+  border-radius: 10px;
+  color: var(--text);
+  font: 400 14px/1.2 var(--font);
+  outline: none;
+}
+
+.bi-input:focus {
+  border-color: var(--acc);
+}
+
+select.bi-input {
+  cursor: pointer;
+}
+
+.bi-form {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.bi-auth {
+  max-width: 460px;
+  margin: 8px auto 0;
+}
+
+/* ---------- Дашборд: строка управления ---------- */
+
+.bi-dashbar {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.bi-dashbar > .bi-control {
+  flex: 0 1 200px;
+}
+
+.bi-dashbar__actions {
+  margin-left: auto;
+}
+
+.bi-dirty {
+  color: var(--warn);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.bi-toolbar {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.bi-toolbar .bi-control {
+  min-width: 180px;
+}
+
+/* ---------- Пульс показателей ---------- */
+
+.bi-pulse {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.bi-pulse__card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 16px 18px;
+  background: var(--tile);
+  border: 1px solid var(--hair);
+  border-radius: 16px;
+  box-shadow: var(--lift);
+}
+
+.bi-pulse__label {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.bi-pulse__value {
+  margin: 0;
+  color: var(--text-max);
+  font-size: 28px;
+  font-weight: 680;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.bi-pulse__unit {
+  color: var(--text-soft);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.bi-pulse__unknown {
+  margin: 0;
+  color: var(--muted);
+  font-size: 20px;
+  font-weight: 560;
+}
+
+.bi-pulse__change {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.bi-change--ok {
+  color: var(--ok);
+}
+
+.bi-change--danger {
+  color: var(--danger);
+}
+
+.bi-change--muted {
+  color: var(--muted);
+}
+
+.bi-pulse__period {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+
+.bi-pulse__summary {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.bi-goal {
+  display: grid;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 6px;
+}
+
+.bi-goal__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bi-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--well);
+  overflow: hidden;
+}
+
+.bi-progress__bar {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--acc);
+}
+
+/* ---------- Фильтры ---------- */
+
+.bi-filters {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.bi-filterchips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.bi-filterchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  max-width: 100%;
+  padding: 2px 6px 2px 12px;
+  background: var(--panel);
+  border: 1px solid var(--hair-2);
+  border-radius: 999px;
+  color: var(--text-soft);
+  font-size: 13px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.bi-filterchip__x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: 500 15px/1 var(--font);
+  cursor: pointer;
+  transition:
+    color 0.18s var(--ease),
+    background-color 0.18s var(--ease);
+}
+
+.bi-filterchip__x:hover {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.bi-filterform {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bi-filterform .bi-control {
+  flex: 0 1 200px;
+}
+
+/* ---------- Сетка виджетов ---------- */
+
+.bi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.bi-widget {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px 18px;
+  background: var(--tile);
+  border: 1px solid var(--hair);
+  border-radius: 16px;
+  box-shadow: var(--lift);
+}
+
+.bi-widget--full {
+  grid-column: 1 / -1;
+}
+
+.bi-widget__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+}
+
+.bi-widget__heading {
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.bi-widget__title {
+  margin: 0;
+  color: var(--text-max);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.bi-widget__meta {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bi-widget__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.bi-widget__body {
+  min-width: 0;
+}
+
+.bi-widget__state {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.bi-widget__unknown {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.bi-empty-note {
+  margin-bottom: 14px;
+}
+
+/* ---------- KPI ---------- */
+
+.bi-kpi {
+  display: grid;
+  gap: 4px;
+}
+
+.bi-kpi__value {
+  margin: 0;
+  color: var(--text-max);
+  font-size: 32px;
+  font-weight: 680;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.bi-kpi__unit {
+  color: var(--text-soft);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.bi-kpi__detail {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+/* ---------- Столбцы ---------- */
+
+.bi-bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.bi-bar {
+  display: block;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.16s var(--ease);
+}
+
+.bi-bar:hover {
+  background: var(--panel);
+}
+
+.bi-bar--static,
+.bi-bar--static:hover {
+  cursor: default;
+  background: transparent;
+}
+
+.bi-bar__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13.5px;
+}
+
+.bi-bar__label {
+  color: var(--text-soft);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.bi-bar__value {
+  color: var(--text-max);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bi-bar__track {
+  display: block;
+  height: 8px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: var(--well);
+  overflow: hidden;
+}
+
+.bi-bar__fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--acc);
+}
+
+/* ---------- Линия ---------- */
+
+.bi-line {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 190px;
+}
+
+.bi-line__axis {
+  stroke: var(--hair-2);
+  stroke-width: 1;
+}
+
+.bi-line__stroke {
+  fill: none;
+  stroke: var(--acc);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bi-line__dot {
+  fill: var(--acc);
+}
+
+.bi-line__label {
+  fill: var(--muted);
+  font-family: var(--font);
+  font-size: 10px;
+}
+
+/* ---------- Таблицы ---------- */
+
+.bi-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.bi-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bi-table th {
+  padding: 6px 10px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.bi-table td {
+  padding: 8px 10px;
+  border-top: 1px solid var(--hair);
+  color: var(--text-soft);
+  vertical-align: top;
+}
+
+.bi-table .bi-num {
+  text-align: right;
+  padding-left: 20px;
+  white-space: nowrap;
+}
+
+.bi-table th.bi-num {
+  padding-left: 20px;
+}
+
+.bi-table__rowbtn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--hair-2);
+  text-underline-offset: 3px;
+  cursor: pointer;
+  transition: color 0.16s var(--ease);
+}
+
+.bi-table__rowbtn:hover {
+  color: var(--acc);
+}
+
+.bi-table--audit {
+  min-width: 980px;
+}
+
+.bi-nowrap {
+  white-space: nowrap;
+}
+
+.bi-audit__details {
+  min-width: 220px;
+  max-width: 360px;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Конструктор виджета ---------- */
+
+.bi-builder {
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px;
+  background: var(--panel);
+  border: 1px solid var(--hair);
+  border-radius: 16px;
+}
+
+.bi-builder__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+
+.bi-builder .btn {
+  align-self: end;
+}
+
+/* ---------- SQL-консоль ---------- */
+
+.bi-sql {
+  display: grid;
+  gap: 10px;
+}
+
+.bi-sqlbar {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.bi-sqlbar .bi-control {
+  flex: 0 1 260px;
+}
+
+.bi-sql__input {
+  width: 100%;
+  min-height: 120px;
+  padding: 12px;
+  background: var(--well);
+  border: 1px solid var(--hair-2);
+  border-radius: 12px;
+  color: var(--text);
+  font: 400 13px/1.5 var(--mono);
+  resize: vertical;
+  outline: none;
+}
+
+.bi-sql__input:focus {
+  border-color: var(--acc);
+}
+
+.bi-sql__input::placeholder {
+  color: var(--muted);
+}
+
+.bi-sql__result {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hair);
+}
+
+/* ---------- Детализация: модальное окно ---------- */
+
+.bi-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: color-mix(in srgb, var(--shadow) 62%, transparent);
+}
+
+.bi-dialog {
+  width: min(960px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 20px 22px;
+  background: var(--tile);
+  border: 1px solid var(--hair);
+  border-radius: 16px;
+  box-shadow: var(--lift-big);
+}
+
+.bi-dialog__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.bi-dialog__title {
+  margin: 0;
+  color: var(--text-max);
+  font-size: 20px;
+  font-weight: 680;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.bi-dialog__hint {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.bi-dialog__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 12px 0 8px;
+}
+
+.bi-dialog__actions .bi-meta {
+  margin: 0;
+}
+
+.bi-sql-details {
+  margin-top: 14px;
+}
+
+.bi-sql-details summary {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+}
+
+.bi-sql-details summary:hover {
+  color: var(--text);
+}
+
+.bi-sql-details .devq__code {
+  margin: 8px 0 0;
+}
+
+/* ---------- Доступ и пространства ---------- */
+
+.bi-access__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.bi-access__col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.bi-access__subtitle {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.bi-access__formtitle {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.bi-access__form {
+  margin-top: 4px;
+}
+
+.bi-access__fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.bi-input--compact {
+  width: auto;
+  min-width: 140px;
+  height: 32px;
+  padding: 0 8px;
+  font-size: 13px;
+}
+
+/* ---------- Адаптив ---------- */
+
+@media (max-width: 720px) {
+  .bi-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .bi-access__grid,
+  .bi-access__fields {
+    grid-template-columns: 1fr;
+  }
+
+  .bi-pulse {
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  }
+
+  .bi-dashbar > .bi-control,
+  .bi-filterform .bi-control,
+  .bi-sqlbar .bi-control {
+    flex-basis: 100%;
+  }
+
+  .bi-dashbar__actions {
+    margin-left: 0;
+  }
+
+  .bi-control--grow {
+    flex-basis: 100%;
+  }
+
+  .bi-widget__head {
+    flex-direction: column;
+  }
+
+  .bi-dialog {
+    padding: 16px 14px;
+  }
+}
+
+@media (max-width: 520px) {
+  .bi-pulse {
+    grid-template-columns: 1fr;
+  }
+}

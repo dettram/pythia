@@ -27,6 +27,8 @@ export interface GatewayContext {
   fromCache: boolean
   spanStart: Record<string, number>
   spans: TraceSpan[]
+  /** Authorization для подграфы bi (B2): пробрасывается только в неё. */
+  biAuthorization?: string
 }
 
 const TRACE_LIMIT = 100
@@ -35,7 +37,11 @@ const traces: TraceRecord[] = []
 /** Опросы экрана мониторинга: сами по себе шум, кольцо «последних трейсов» не должны забивать. */
 const INTERNAL_OPERATION = 'GatewayMonitoring'
 
-export function createGatewayContext(operation: string, fromCache = false): GatewayContext {
+export function createGatewayContext(
+  operation: string,
+  fromCache = false,
+  biAuthorization?: string,
+): GatewayContext {
   return {
     traceId: crypto.randomUUID(),
     operation,
@@ -43,6 +49,7 @@ export function createGatewayContext(operation: string, fromCache = false): Gate
     fromCache,
     spanStart: {},
     spans: [],
+    ...(biAuthorization == null ? {} : { biAuthorization }),
   }
 }
 
@@ -124,6 +131,10 @@ export class TracingDataSource extends RemoteGraphQLDataSource {
     // На фазе загрузки схемы контекста запроса нет — ставим заглушки.
     const gatewayContext = context as Partial<GatewayContext> | undefined
     request.http?.headers.set('x-trace-id', gatewayContext?.traceId ?? 'schema-load')
+    // Токен BI-сессии уходит только в подграфу bi — остальным он не нужен.
+    if (this.subgraphName === 'bi' && gatewayContext?.biAuthorization != null) {
+      request.http?.headers.set('authorization', gatewayContext.biAuthorization)
+    }
     if (gatewayContext?.spanStart) {
       gatewayContext.spanStart[this.subgraphName] = performance.now()
     }

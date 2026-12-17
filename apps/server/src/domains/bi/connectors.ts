@@ -1,9 +1,10 @@
 /**
- * Read-only коннекторы BI-ядра Pythia (ADR-021, B0): SQLite и CSV.
+ * Read-only коннекторы BI-ядра Pythia (ADR-021, B0/B3): SQLite, CSV и REST-кэш.
  *
  * Инварианты:
  * - источник клиента только читается: SQLite открывается `readonly + fileMustExist`,
- *   CSV загружается во временную in-memory базу и после загрузки получает `query_only = ON`;
+ *   CSV загружается во временную in-memory базу и после загрузки получает `query_only = ON`,
+ *   REST-источник читается только из материализованного кэша SQLite (сеть — в `rest.ts`);
  * - имена таблицы и колонок в SQL берутся только из реестра (`BiSourceDefinition`),
  *   значения передаются bind-параметрами;
  * - сообщения об ошибках — по-русски и без абсолютных путей и секретов;
@@ -40,7 +41,7 @@ export function quoteIdent(name: string): string {
   return `"${name.replace(/"/g, '""')}"`
 }
 
-const SUPPORTED_KINDS: readonly BiSourceKind[] = ['csv', 'sqlite']
+const SUPPORTED_KINDS: readonly BiSourceKind[] = ['csv', 'sqlite', 'rest']
 
 function resolveSourcePath(def: BiSourceDefinition, baseDir: string): string {
   return isAbsolute(def.path) ? resolve(def.path) : resolve(baseDir, def.path)
@@ -341,10 +342,7 @@ function validateRegistryTimeColumn(def: BiSourceDefinition): void {
   }
 }
 
-function openSqliteSource(def: BiSourceDefinition, baseDir: string): BiSourceHandle {
-  validateRegistryTimeColumn(def)
-  const filePath = assertReadableFile(def, baseDir)
-
+function openSqliteFile(def: BiSourceDefinition, filePath: string): BiSourceHandle {
   let db: Database.Database
   try {
     db = new Database(filePath, { readonly: true, fileMustExist: true })
@@ -393,6 +391,30 @@ function openSqliteSource(def: BiSourceDefinition, baseDir: string): BiSourceHan
   }
 
   return createHandle(def, db)
+}
+
+function openSqliteSource(def: BiSourceDefinition, baseDir: string): BiSourceHandle {
+  validateRegistryTimeColumn(def)
+  const filePath = assertReadableFile(def, baseDir)
+  return openSqliteFile(def, filePath)
+}
+
+function openRestSource(def: BiSourceDefinition, baseDir: string): BiSourceHandle {
+  validateRegistryTimeColumn(def)
+  const filePath = resolveSourcePath(def, baseDir)
+  let isFile: boolean
+  try {
+    isFile = statSync(filePath).isFile()
+  } catch {
+    isFile = false
+  }
+  if (!isFile) {
+    throw new BiSourceError(
+      'SOURCE_UNAVAILABLE',
+      'Кэш REST-источника не найден — выполните синхронизацию (bi:sync)',
+    )
+  }
+  return openSqliteFile(def, filePath)
 }
 
 function openCsvSource(def: BiSourceDefinition, baseDir: string): BiSourceHandle {
@@ -508,6 +530,9 @@ export function openBiSource(
   }
   if (def.kind === 'sqlite') {
     return openSqliteSource(def, options.baseDir)
+  }
+  if (def.kind === 'rest') {
+    return openRestSource(def, options.baseDir)
   }
   return openCsvSource(def, options.baseDir)
 }

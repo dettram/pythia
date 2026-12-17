@@ -114,7 +114,21 @@ export function resolveBiPeriod(period: BiPeriodInput, nowMs = Date.now()): Reso
   }
 
   const range = periodRange(femida, nowMs)
-  const prev = previousRange(range)
+  // Для календарных месяца и года предыдущее окно — ровно предыдущий
+  // календарный период (иначе окно той же длины в днях задевает соседние
+  // месяцы/годы, а годовые строки на 31.12 выпадают из сравнения).
+  let prev: BiRange
+  if (femida.kind === 'year') {
+    prev = { from: `${femida.year - 1}-01-01`, to: `${femida.year - 1}-12-31~` }
+  } else if (femida.kind === 'month') {
+    const prevYear = femida.month === 1 ? femida.year - 1 : femida.year
+    const prevMonth = femida.month === 1 ? 12 : femida.month - 1
+    const padded = String(prevMonth).padStart(2, '0')
+    const lastDay = new Date(Date.UTC(prevYear, prevMonth, 0)).getUTCDate()
+    prev = { from: `${prevYear}-${padded}-01`, to: `${prevYear}-${padded}-${lastDay}~` }
+  } else {
+    prev = previousRange(range)
+  }
   return {
     period: normalized,
     range: { from: range.from, to: range.to },

@@ -1,38 +1,100 @@
 /**
- * BI-сервис B0: загрузка реестра metrics-as-code (JSON клиента или демо-набор),
- * ленивое открытие read-only источников, компиляция/исполнение запросов и
- * вопрос словами. Схема GraphQL и CLI работают только через этот фасад.
+ * BI-сервис: реестр metrics-as-code (JSON клиента или демо-набор), read-only
+ * источники, компиляция/исполнение запросов, вопрос словами, дашборды,
+ * drill-down, ad-hoc SQL, роли/аутентификация, RLS/CLS-политики, аудит и
+ * кэш ответов (B0–B3, ADR-021). Схема GraphQL и CLI работают через фасад.
  */
 
-import { mkdirSync, readFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 
+import { formatRu } from '@pythia/femida'
 import { DB_PATH } from '../../db.js'
 import { parseBiQuestion } from './ask.js'
-import { openBiSource } from './connectors.js'
-import { ensureDemoSalesDatabase, demoBiRegistry, DEMO_SALES_FILE } from './demo.js'
-import { answerBiFrame } from './engine.js'
 import { resolveBiFrame } from './compiler.js'
+import { openBiSource } from './connectors.js'
+import {
+  BiDashboardError,
+  defaultDashboardInput,
+  normalizeWidgetQuery,
+  validateDashboardInput,
+  type BiDashboardInput,
+} from './dashboard.js'
+import { ensureDemoSalesDatabase, demoBiRegistry, DEMO_SALES_FILE } from './demo.js'
+import { drillBiQuery } from './drill.js'
+import { answerBiFrame } from './engine.js'
 import { parseBiRegistryJson, validateBiDefinition } from './registry.js'
+import { runAdhocSql } from './sql-sandbox.js'
+import { BiStore } from './store.js'
+import { resolveBiPeriod } from './time.js'
 import type {
+  BiActor,
   BiAnswer,
   BiAsking,
+  BiAuditRecord,
+  BiAuthUser,
+  BiDashboardDefinition,
   BiDefinition,
+  BiDrillResult,
+  BiFilterInput,
   BiFrame,
+  BiGoal,
   BiMetricDefinition,
   BiPeriodInput,
+  BiPulseCard,
   BiQueryInput,
+  BiRole,
   BiSourceHandle,
+  BiSqlResult,
+  BiUserRecord,
+  BiWorkspaceRecord,
   LoadedBiRegistry,
 } from './types.js'
+
+export class BiAuthError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'BiAuthError'
+  }
+}
+
+export class BiForbiddenError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'BiForbiddenError'
+  }
+}
 
 export interface BiServiceOptions {
   /** Путь к JSON-реестру клиента; нет — встроенный демо-набор. */
   registryPath?: string | null
   /** Каталог для демо-файла или относительных путей реестра. */
   baseDir?: string
+  /** Путь к метаданным BI (workspaces/users/dashboards/audit); по умолчанию рядом с реестром/БД. */
+  metaDbPath?: string
+  /** Включить ad-hoc SQL (по умолчанию env BI_ADHOC_SQL=1). */
+  adhocSql?: boolean
+  /** TTL кэша ответов, мс (0 — выключен). */
+  cacheTtlMs?: number
+  /** Готовый метаданный стор (для тестов/общего рантайма). */
+  store?: BiStore
   /** Часы сервиса (для тестов и замороженных прогонов). */
   nowMs?: () => number
+}
+
+export const LOCAL_OWNER: BiActor = {
+  id: 'local',
+  login: 'local',
+  name: 'Локальный владелец',
+  role: 'owner',
+  workspaceId: 'default',
+}
+
+const ROLE_LABEL: Record<BiRole, string> = {
+  owner: 'владелец',
+  analyst: 'аналитик',
+  viewer: 'наблюдатель',
 }
 
 const PERIOD_KIND_GRAPHQL: Record<BiPeriodInput['kind'], string> = {
@@ -78,6 +140,29 @@ function unknownAnswer(
   }
 }
 
+function metricColumns(metric: BiMetricDefinition): string[] {
+  if (metric.aggregate != null) {
+    return metric.aggregate.column == null ? [] : [metric.aggregate.column]
+  }
+  const ratio = metric.ratio
+  if (ratio == null) {
+    return []
+  }
+  return [ratio.numerator.column, ratio.denominator.column].filter(
+    (column): column is string => column != null,
+  )
+}
+
+function hiddenColumnsFor(definition: BiDefinition, role: BiRole): string[] {
+  const columns = new Set<string>()
+  for (const policy of definition.policies?.hiddenColumns ?? []) {
+    if (policy.roles.includes(role)) {
+      columns.add(policy.column.toLowerCase())
+    }
+  }
+  return [...columns]
+}
+
 /** Каталог в форме GraphQL-полей (резолвер и CLI). */
 export function biCatalogGraphQL(definition: BiDefinition): {
   version: number
@@ -108,6 +193,7 @@ export function biCatalogGraphQL(definition: BiDefinition): {
     }
     dimensions: string[]
     freshness: string | null
+    goal: BiGoal | null
   }>
   dimensions: Array<{
     id: string
@@ -146,6 +232,7 @@ export function biCatalogGraphQL(definition: BiDefinition): {
       },
       dimensions: [...metric.dimensions],
       freshness: metric.freshness ?? null,
+      goal: metric.goal == null ? null : { ...metric.goal },
     })),
     dimensions: definition.dimensions.map((dimension) => ({
       id: dimension.id,
@@ -161,23 +248,63 @@ export function biCatalogGraphQL(definition: BiDefinition): {
   }
 }
 
+export interface PreparedBiQuery {
+  input: BiQueryInput
+  frame: BiFrame
+  metric: BiMetricDefinition
+  hiddenColumns: string[]
+}
+
+interface CachedBiAnswer {
+  expiresAt: number
+  answer: BiAnswer
+}
+
+interface AnswerRun {
+  answer: BiAnswer
+  prepared: PreparedBiQuery | null
+  ms: number
+}
+
 export class BiService {
   readonly loaded: LoadedBiRegistry
+  readonly store: BiStore
+  private readonly ownsStore: boolean
   private readonly nowMs: () => number
+  private readonly adhocOption: boolean | undefined
+  private readonly cacheTtlMs: number
+  private readonly cache = new Map<string, CachedBiAnswer>()
   private readonly sources = new Map<string, BiSourceHandle>()
 
   constructor(options: BiServiceOptions = {}) {
     this.nowMs = options.nowMs ?? (() => Date.now())
+    this.adhocOption = options.adhocSql
+    const rawTtl = options.cacheTtlMs ?? Number(process.env.BI_CACHE_TTL_MS ?? 30_000)
+    this.cacheTtlMs = Number.isFinite(rawTtl) && rawTtl > 0 ? rawTtl : 0
     const registryPath = options.registryPath ?? process.env.BI_REGISTRY_PATH ?? null
+    let baseForMeta: string
     if (registryPath != null && registryPath.length > 0) {
       const file = resolve(registryPath)
       const text = readFileSync(file, 'utf8')
-      this.loaded = parseBiRegistryJson(text, options.baseDir ?? dirname(file))
+      const baseDir = resolve(options.baseDir ?? dirname(file))
+      this.loaded = parseBiRegistryJson(text, baseDir)
+      baseForMeta = baseDir
     } else {
       const baseDir = resolve(options.baseDir ?? dirname(DB_PATH))
       mkdirSync(baseDir, { recursive: true })
       ensureDemoSalesDatabase(resolve(baseDir, DEMO_SALES_FILE), this.nowMs())
       this.loaded = validateBiDefinition(demoBiRegistry(DEMO_SALES_FILE), baseDir)
+      baseForMeta = baseDir
+    }
+    const metaPath = resolve(
+      options.metaDbPath ?? process.env.BI_META_DB_PATH ?? join(baseForMeta, 'bi-meta.sqlite'),
+    )
+    if (options.store != null) {
+      this.store = options.store
+      this.ownsStore = false
+    } else {
+      this.store = new BiStore(metaPath)
+      this.ownsStore = true
     }
   }
 
@@ -187,6 +314,10 @@ export class BiService {
 
   catalog(): ReturnType<typeof biCatalogGraphQL> {
     return biCatalogGraphQL(this.definition)
+  }
+
+  adhocSqlEnabled(): boolean {
+    return this.adhocOption ?? process.env.BI_ADHOC_SQL === '1'
   }
 
   private sourceFor(sourceId: string): BiSourceHandle {
@@ -203,43 +334,395 @@ export class BiService {
     return handle
   }
 
-  private evaluate(input: BiQueryInput): { answer: BiAnswer; frame: BiFrame | null } {
-    const definition = this.definition
-    const now = this.nowMs()
-    const resolved = resolveBiFrame(definition, input, now)
-    if ('error' in resolved) {
-      return {
-        answer: unknownAnswer(definition, undefined, resolved.error),
-        frame: null,
+  // ---------- Аутентификация и роли (B2) ----------
+
+  authRequired(): boolean {
+    return this.store.countUsers() > 0
+  }
+
+  authState(token: string | null): {
+    authRequired: boolean
+    currentUser: BiAuthUser | null
+    canSetupOwner: boolean
+    adhocSqlEnabled: boolean
+  } {
+    const users = this.store.countUsers()
+    const currentUser = users > 0 && token != null ? this.store.authenticate(token) : null
+    return {
+      authRequired: users > 0,
+      currentUser,
+      canSetupOwner: users === 0,
+      adhocSqlEnabled: this.adhocSqlEnabled(),
+    }
+  }
+
+  resolveActor(token: string | null): BiActor {
+    if (this.store.countUsers() === 0) {
+      return LOCAL_OWNER
+    }
+    const user = token == null ? null : this.store.authenticate(token)
+    if (user == null) {
+      throw new BiAuthError('нужен вход: войдите в BI-контур')
+    }
+    return {
+      id: user.id,
+      login: user.login,
+      name: user.name,
+      role: user.role,
+      workspaceId: user.workspaceId,
+    }
+  }
+
+  login(login: string, password: string): { token: string; user: BiUserRecord } {
+    const user = this.store.verifyPassword(login, password)
+    if (user == null) {
+      throw new BiAuthError('неверный логин или пароль')
+    }
+    const session = this.store.createSession(user.id)
+    this.recordAudit(
+      {
+        id: user.id,
+        login: user.login,
+        name: user.name,
+        role: user.role,
+        workspaceId: user.workspaceId,
+      },
+      { action: 'login', status: 'ok' },
+    )
+    return { token: session.token, user }
+  }
+
+  setupOwner(login: string, password: string, name: string): { token: string; user: BiUserRecord } {
+    if (this.store.countUsers() > 0) {
+      throw new BiAuthError('владелец уже создан — выполните вход')
+    }
+    const user = this.store.createUser({
+      workspaceId: 'default',
+      login,
+      password,
+      name,
+      role: 'owner',
+    })
+    const session = this.store.createSession(user.id)
+    this.recordAudit(
+      {
+        id: user.id,
+        login: user.login,
+        name: user.name,
+        role: user.role,
+        workspaceId: user.workspaceId,
+      },
+      { action: 'setup', status: 'ok' },
+    )
+    return { token: session.token, user }
+  }
+
+  logout(token: string | null): boolean {
+    if (token == null || token.length === 0) {
+      return false
+    }
+    const user = this.store.authenticate(token)
+    const deleted = this.store.deleteSession(token)
+    if (user != null) {
+      this.recordAudit(
+        {
+          id: user.id,
+          login: user.login,
+          name: user.name,
+          role: user.role,
+          workspaceId: user.workspaceId,
+        },
+        { action: 'logout', status: deleted ? 'ok' : 'miss' },
+      )
+    }
+    return deleted
+  }
+
+  private requireRole(actor: BiActor, roles: readonly BiRole[], message?: string): void {
+    if (!roles.includes(actor.role)) {
+      const allowed = roles.map((role) => ROLE_LABEL[role]).join(', ')
+      throw new BiForbiddenError(
+        message ??
+          `недостаточно прав: действие доступно роли «${allowed}», вы — «${ROLE_LABEL[actor.role]}»`,
+      )
+    }
+  }
+
+  listUsers(actor: BiActor = LOCAL_OWNER): BiUserRecord[] {
+    this.requireRole(actor, ['owner'])
+    return this.store.listUsers(actor.workspaceId)
+  }
+
+  createUser(
+    actor: BiActor,
+    input: { login: string; password: string; name: string; role: BiRole },
+  ): BiUserRecord {
+    this.requireRole(actor, ['owner'])
+    if (this.store.countUsers() === 0) {
+      throw new BiAuthError('сначала создайте владельца: пока работает локальный режим')
+    }
+    const user = this.store.createUser({
+      workspaceId: actor.workspaceId,
+      login: input.login,
+      password: input.password,
+      name: input.name,
+      role: input.role,
+    })
+    this.recordAudit(actor, { action: 'user.create', detail: user.login, status: 'ok' })
+    return user
+  }
+
+  setUserRole(actor: BiActor, userId: string, role: BiRole): BiUserRecord {
+    this.requireRole(actor, ['owner'])
+    const target = this.store.findUserById(userId)
+    if (target == null || target.workspaceId !== actor.workspaceId) {
+      throw new BiAuthError('пользователь не найден в вашем рабочем пространстве')
+    }
+    if (target.role === 'owner' && role !== 'owner') {
+      const owners = this.store.listUsers(actor.workspaceId).filter((user) => user.role === 'owner')
+      if (owners.length <= 1) {
+        throw new BiForbiddenError('в рабочем пространстве должен остаться хотя бы один владелец')
       }
     }
-    const metric = definition.metrics.find((entry) => entry.id === resolved.frame.metric)
+    const updated = this.store.setUserRole(userId, role)
+    if (updated == null) {
+      throw new BiAuthError('пользователь не найден')
+    }
+    this.recordAudit(actor, { action: 'user.role', detail: updated.login, status: 'ok' })
+    return updated
+  }
+
+  listWorkspaces(
+    actor: BiActor = LOCAL_OWNER,
+  ): Array<BiWorkspaceRecord & { userCount: number; dashboardCount: number }> {
+    this.requireRole(actor, ['owner'])
+    return this.store.listWorkspaces().map((workspace) => ({
+      ...workspace,
+      userCount: this.store.listUsers(workspace.id).length,
+      dashboardCount: this.store.listDashboards(workspace.id).length,
+    }))
+  }
+
+  createWorkspace(actor: BiActor, name: string): BiWorkspaceRecord {
+    this.requireRole(actor, ['owner'])
+    const workspace = this.store.createWorkspace(name)
+    this.recordAudit(actor, { action: 'workspace.create', detail: workspace.name, status: 'ok' })
+    return workspace
+  }
+
+  // ---------- Политики доступа, подготовка запроса ----------
+
+  private prepareQuery(
+    input: BiQueryInput,
+    actor: BiActor,
+    nowMs: number,
+  ): PreparedBiQuery | { error: string } {
+    const def = this.definition
+    const resolved = resolveBiFrame(def, input, nowMs)
+    if ('error' in resolved) {
+      return { error: resolved.error }
+    }
+    const frame = resolved.frame
+    const metric = def.metrics.find((item) => item.id === frame.metric)
+    if (metric == null) {
+      return { error: `показатель «${frame.metric}» не найден в реестре` }
+    }
+    const hiddenColumns = hiddenColumnsFor(def, actor.role)
+    const usedColumns = metricColumns(metric).map((column) => column.toLowerCase())
+    if (hiddenColumns.length > 0 && usedColumns.some((column) => hiddenColumns.includes(column))) {
+      return { error: `недостаточно прав для показателя «${metric.label}»` }
+    }
+    const filters: BiFilterInput[] = frame.filters.map((filter) => ({
+      dimension: filter.dimension,
+      values: [...filter.values],
+    }))
+    for (const policy of def.policies?.rowPolicies ?? []) {
+      if (!policy.roles.includes(actor.role)) {
+        continue
+      }
+      const dimension = def.dimensions.find((item) => item.id === policy.dimension)
+      if (dimension == null) {
+        return { error: 'политика доступа ссылается на неизвестное измерение' }
+      }
+      if (dimension.source !== metric.source) {
+        continue
+      }
+      if (!metric.dimensions.includes(dimension.id)) {
+        return {
+          error: `политика доступа ограничивает показатель «${metric.label}», но измерение «${dimension.label}» недоступно`,
+        }
+      }
+      const existing = filters.find((filter) => filter.dimension === dimension.id)
+      if (existing != null) {
+        const allowed = new Set(policy.values)
+        const narrowed = existing.values.filter((value) => allowed.has(value))
+        if (narrowed.length === 0) {
+          return {
+            error: `нет доступа: значения фильтра «${dimension.label}» вне разрешённых политикой`,
+          }
+        }
+        existing.values = narrowed
+      } else {
+        filters.push({ dimension: dimension.id, values: [...policy.values] })
+      }
+    }
+    const preparedFrame: BiFrame = { ...frame, filters }
+    const limit = input.limit ?? 5
+    const order = input.order ?? 'desc'
+    return {
+      input: {
+        metric: frame.metric,
+        period: frame.period,
+        filters,
+        groupBy: frame.groupBy,
+        limit,
+        action: frame.action,
+        order,
+      },
+      frame: preparedFrame,
+      metric,
+      hiddenColumns,
+    }
+  }
+
+  private cacheKey(prepared: PreparedBiQuery, actor: BiActor): string {
+    return JSON.stringify({
+      v: this.definition.version,
+      role: actor.role,
+      workspace: actor.workspaceId,
+      metric: prepared.input.metric,
+      period: prepared.input.period,
+      filters: prepared.input.filters,
+      groupBy: prepared.input.groupBy ?? null,
+      limit: prepared.input.limit ?? 5,
+      action: prepared.input.action ?? 'value',
+      order: prepared.input.order ?? 'desc',
+      hidden: prepared.hiddenColumns,
+    })
+  }
+
+  private computeAnswer(input: BiQueryInput, actor: BiActor): AnswerRun {
+    const started = performance.now()
+    const def = this.definition
+    const now = this.nowMs()
+    const metric = def.metrics.find((item) => item.id === input.metric)
+    const prepared = this.prepareQuery(input, actor, now)
+    if ('error' in prepared) {
+      return {
+        answer: unknownAnswer(def, metric, prepared.error),
+        prepared: null,
+        ms: performance.now() - started,
+      }
+    }
+    const key = this.cacheKey(prepared, actor)
+    if (this.cacheTtlMs > 0) {
+      const hit = this.cache.get(key)
+      if (hit != null) {
+        if (hit.expiresAt > Date.now()) {
+          return {
+            answer: structuredClone(hit.answer),
+            prepared,
+            ms: performance.now() - started,
+          }
+        }
+        this.cache.delete(key)
+      }
+    }
+    let answer: BiAnswer
     try {
-      const source = this.sourceFor(metric!.source)
-      const answer = answerBiFrame(definition, resolved.frame, source, {
+      const source = this.sourceFor(prepared.metric.source)
+      answer = answerBiFrame(def, prepared.frame, source, {
         nowMs: now,
-        limit: input.limit ?? 5,
-        order: input.order ?? 'desc',
+        limit: prepared.input.limit ?? 5,
+        order: prepared.input.order ?? 'desc',
       })
-      return { answer, frame: resolved.frame }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
-      return {
-        answer: unknownAnswer(definition, metric, `не удалось выполнить запрос: ${message}`),
-        frame: resolved.frame,
+      answer = unknownAnswer(def, prepared.metric, `не удалось выполнить запрос: ${message}`)
+    }
+    if (this.cacheTtlMs > 0) {
+      if (this.cache.size >= 500) {
+        const oldest = this.cache.keys().next().value
+        if (oldest != null) {
+          this.cache.delete(oldest)
+        }
       }
+      this.cache.set(key, {
+        expiresAt: Date.now() + this.cacheTtlMs,
+        answer: structuredClone(answer),
+      })
+    }
+    return { answer, prepared, ms: performance.now() - started }
+  }
+
+  private recordAudit(
+    actor: BiActor,
+    fields: {
+      action: string
+      metric?: string | null
+      question?: string | null
+      sql?: string | null
+      status?: string | null
+      rowCount?: number | null
+      ms?: number | null
+      detail?: string | null
+    },
+  ): void {
+    try {
+      this.store.appendAudit({
+        createdAt: new Date().toISOString(),
+        workspaceId: actor.workspaceId,
+        userId: actor.id,
+        login: actor.login,
+        role: actor.role,
+        action: fields.action,
+        metric: fields.metric ?? null,
+        question: fields.question ?? null,
+        sql: fields.sql ?? null,
+        status: fields.status ?? null,
+        rowCount: fields.rowCount ?? null,
+        ms: fields.ms == null ? null : Math.round(fields.ms),
+        detail: fields.detail ?? null,
+      })
+    } catch {
+      // Сбой журнала аудита не должен ломать ответ пользователю.
     }
   }
 
-  query(input: BiQueryInput): BiAnswer {
-    return this.evaluate(input).answer
+  // ---------- Запросы и вопросы (B0/B1) ----------
+
+  query(input: BiQueryInput, actor: BiActor = LOCAL_OWNER): BiAnswer {
+    const started = performance.now()
+    const run = this.computeAnswer(input, actor)
+    this.recordAudit(actor, {
+      action: 'query',
+      metric: input.metric,
+      sql: run.answer.provenance.sql,
+      status: run.answer.status,
+      ms: performance.now() - started,
+      detail: run.answer.reason ?? null,
+    })
+    return run.answer
   }
 
-  ask(question: string): BiAsking {
-    const definition = this.definition
+  ask(question: string, actor: BiActor = LOCAL_OWNER): BiAsking {
+    const started = performance.now()
+    const def = this.definition
     const now = this.nowMs()
-    const parsed = parseBiQuestion(definition, question, now)
+    const parsed = parseBiQuestion(def, question, now)
+    const auditAsk = (run: { answer: BiAnswer | null; reason: string | null; status: string }) => {
+      this.recordAudit(actor, {
+        action: 'ask',
+        metric: run.answer?.label != null ? undefined : null,
+        question,
+        sql: run.answer?.provenance.sql ?? null,
+        status: run.status,
+        ms: performance.now() - started,
+        detail: run.reason,
+      })
+    }
     if ('error' in parsed) {
+      auditAsk({ answer: null, reason: parsed.error, status: 'refused' })
       return {
         outcome: 'refuse',
         understood: [],
@@ -248,23 +731,336 @@ export class BiService {
         frame: null,
       }
     }
-    const { answer, frame } = this.evaluate(parsed.input)
-    if (answer.status === 'answer') {
+    const run = this.computeAnswer(parsed.input, actor)
+    const metricId = run.prepared?.metric.id ?? parsed.input.metric
+    this.recordAudit(actor, {
+      action: 'ask',
+      metric: metricId,
+      question,
+      sql: run.answer.provenance.sql,
+      status: run.answer.status,
+      ms: performance.now() - started,
+      detail: run.answer.reason ?? null,
+    })
+    if (run.answer.status === 'answer') {
       return {
         outcome: 'answer',
         understood: parsed.understood,
-        answer,
+        answer: run.answer,
         reason: null,
-        frame,
+        frame: run.prepared?.frame ?? null,
       }
     }
     return {
       outcome: 'refuse',
       understood: parsed.understood,
       answer: null,
-      reason: answer.reason ?? 'ответа на вопрос в данных нет',
-      frame,
+      reason: run.answer.reason ?? 'ответа на вопрос в данных нет',
+      frame: run.prepared?.frame ?? null,
     }
+  }
+
+  /** Пульс показателей: значение за период, изменение и краткая сводка. */
+  pulse(period?: BiPeriodInput | null, actor: BiActor = LOCAL_OWNER): BiPulseCard[] {
+    const def = this.definition
+    const now = this.nowMs()
+    return def.metrics.map((metric) => {
+      const periodInput = period ?? metric.defaultPeriod
+      let periodLabel: string
+      try {
+        periodLabel = resolveBiPeriod(periodInput, now).label
+      } catch {
+        periodLabel = 'за период'
+      }
+      const valueAnswer = this.computeAnswer(
+        {
+          metric: metric.id,
+          period: periodInput,
+          filters: [],
+          groupBy: null,
+          limit: 5,
+          action: 'value',
+          order: 'desc',
+        },
+        actor,
+      ).answer
+      const changeAnswer = this.computeAnswer(
+        {
+          metric: metric.id,
+          period: periodInput,
+          filters: [],
+          groupBy: null,
+          limit: 5,
+          action: 'change',
+          order: 'desc',
+        },
+        actor,
+      ).answer
+      const goal = metric.goal ?? null
+      if (valueAnswer.status !== 'answer' || valueAnswer.rawValue == null) {
+        const reason = valueAnswer.reason ?? 'за этот период данных нет'
+        return {
+          metric: metric.id,
+          label: metric.label,
+          value: null,
+          rawValue: null,
+          unit: metric.unit ?? null,
+          changePct: null,
+          direction: null,
+          summary: reason,
+          periodLabel,
+          goal,
+          goalProgressPct: null,
+          status: 'unknown',
+          reason,
+        }
+      }
+      const rawValue = valueAnswer.rawValue
+      const changePct =
+        changeAnswer.status === 'answer' && typeof changeAnswer.rawValue === 'number'
+          ? changeAnswer.rawValue
+          : null
+      const direction =
+        changePct == null ? null : changePct > 0 ? 'up' : changePct < 0 ? 'down' : 'flat'
+      const changeText =
+        changePct == null
+          ? ''
+          : `, к предыдущему периоду ${changePct > 0 ? '+' : ''}${formatRu(changePct, 1)} %`
+      let goalProgressPct: number | null = null
+      if (goal != null && goal.target > 0) {
+        const progress =
+          goal.direction === 'up'
+            ? (rawValue / goal.target) * 100
+            : rawValue <= 0
+              ? 100
+              : (goal.target / rawValue) * 100
+        goalProgressPct = Math.max(0, Math.min(100, Math.round(progress * 10) / 10))
+      }
+      return {
+        metric: metric.id,
+        label: metric.label,
+        value: valueAnswer.value ?? null,
+        rawValue,
+        unit: valueAnswer.unit ?? metric.unit ?? null,
+        changePct,
+        direction,
+        summary: `${periodLabel}: ${valueAnswer.value ?? formatRu(rawValue)}${changeText}`,
+        periodLabel,
+        goal,
+        goalProgressPct,
+        status: 'answer',
+        reason: null,
+      }
+    })
+  }
+
+  // ---------- Дашборды (B1) ----------
+
+  private normalizeDashboard(record: BiDashboardDefinition): BiDashboardDefinition {
+    return {
+      ...record,
+      filters: record.filters ?? [],
+      widgets: record.widgets.map((widget) => ({
+        ...widget,
+        query: normalizeWidgetQuery(widget.query),
+        size: widget.size ?? 'half',
+      })),
+    }
+  }
+
+  listDashboards(actor: BiActor = LOCAL_OWNER): BiDashboardDefinition[] {
+    const workspaceId = actor.workspaceId
+    let dashboards = this.store.listDashboards(workspaceId)
+    if (dashboards.length === 0) {
+      try {
+        const seed = defaultDashboardInput(this.definition)
+        const id = workspaceId === 'default' ? 'default' : `default-${workspaceId}`
+        if (this.store.getDashboard(id, workspaceId) == null) {
+          this.store.createDashboard(workspaceId, {
+            id,
+            title: seed.title,
+            description: seed.description ?? null,
+            filters: seed.filters ?? [],
+            widgets: seed.widgets,
+            createdBy: actor.id === 'local' ? null : actor.id,
+          })
+        }
+        dashboards = this.store.listDashboards(workspaceId)
+      } catch {
+        dashboards = []
+      }
+    }
+    return dashboards.map((record) => this.normalizeDashboard(record))
+  }
+
+  getDashboard(id: string, actor: BiActor = LOCAL_OWNER): BiDashboardDefinition | null {
+    const record = this.store.getDashboard(id, actor.workspaceId)
+    return record == null ? null : this.normalizeDashboard(record)
+  }
+
+  createDashboard(actor: BiActor, input: BiDashboardInput): BiDashboardDefinition {
+    this.requireRole(actor, ['owner', 'analyst'])
+    const validated = validateDashboardInput(this.definition, input)
+    const record = this.store.createDashboard(actor.workspaceId, {
+      title: validated.title,
+      description: validated.description ?? null,
+      filters: validated.filters ?? [],
+      widgets: validated.widgets,
+      createdBy: actor.id === 'local' ? null : actor.id,
+    })
+    this.recordAudit(actor, {
+      action: 'dashboard.create',
+      status: 'ok',
+      detail: validated.title,
+    })
+    return this.normalizeDashboard(record)
+  }
+
+  updateDashboard(actor: BiActor, id: string, input: BiDashboardInput): BiDashboardDefinition {
+    this.requireRole(actor, ['owner', 'analyst'])
+    const validated = validateDashboardInput(this.definition, input)
+    const record = this.store.updateDashboard(id, actor.workspaceId, {
+      title: validated.title,
+      description: validated.description ?? null,
+      filters: validated.filters ?? [],
+      widgets: validated.widgets,
+    })
+    if (record == null) {
+      throw new BiDashboardError('дашборд не найден')
+    }
+    this.recordAudit(actor, {
+      action: 'dashboard.update',
+      status: 'ok',
+      detail: validated.title,
+    })
+    return this.normalizeDashboard(record)
+  }
+
+  deleteDashboard(actor: BiActor, id: string): boolean {
+    this.requireRole(actor, ['owner', 'analyst'])
+    const deleted = this.store.deleteDashboard(id, actor.workspaceId)
+    if (deleted) {
+      this.recordAudit(actor, { action: 'dashboard.delete', status: 'ok' })
+    }
+    return deleted
+  }
+
+  // ---------- Drill-down (B1) ----------
+
+  drill(input: BiQueryInput, actor: BiActor = LOCAL_OWNER, limit = 50): BiDrillResult {
+    const started = performance.now()
+    const def = this.definition
+    const now = this.nowMs()
+    const metric = def.metrics.find((item) => item.id === input.metric)
+    const prepared = this.prepareQuery(input, actor, now)
+    if ('error' in prepared) {
+      const result: BiDrillResult = {
+        status: 'unknown',
+        columns: [],
+        rows: [],
+        total: 0,
+        truncated: false,
+        reason: prepared.error,
+        provenance: unknownAnswer(def, metric, prepared.error).provenance,
+        meta: `${def.name} · BI-реестр v${def.version}`,
+      }
+      this.recordAudit(actor, {
+        action: 'drill',
+        metric: input.metric,
+        status: 'denied',
+        ms: performance.now() - started,
+        detail: prepared.error,
+      })
+      return result
+    }
+    let result: BiDrillResult
+    try {
+      const source = this.sourceFor(prepared.metric.source)
+      result = drillBiQuery(def, prepared.input, source, {
+        nowMs: now,
+        limit,
+        hiddenColumns: prepared.hiddenColumns,
+      })
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      const reason = `не удалось выполнить детализацию: ${message}`
+      result = {
+        status: 'unknown',
+        columns: [],
+        rows: [],
+        total: 0,
+        truncated: false,
+        reason,
+        provenance: unknownAnswer(def, prepared.metric, reason).provenance,
+        meta: `${def.name} · BI-реестр v${def.version}`,
+      }
+    }
+    this.recordAudit(actor, {
+      action: 'drill',
+      metric: prepared.metric.id,
+      sql: result.provenance.sql,
+      status: result.status,
+      rowCount: result.rows.length,
+      ms: performance.now() - started,
+      detail: result.reason ?? null,
+    })
+    return result
+  }
+
+  // ---------- Ad-hoc SQL (B2): только чтение, за флагом и ролью ----------
+
+  sql(
+    sql: string,
+    actor: BiActor = LOCAL_OWNER,
+    sourceId?: string | null,
+    limit = 100,
+  ): BiSqlResult {
+    if (!this.adhocSqlEnabled()) {
+      throw new BiForbiddenError('SQL-консоль выключена: включите BI_ADHOC_SQL=1')
+    }
+    this.requireRole(actor, ['owner', 'analyst'], 'SQL-консоль доступна аналитику и владельцу')
+    const started = performance.now()
+    const def = this.definition
+    const sourceDef =
+      sourceId == null ? def.sources[0] : def.sources.find((source) => source.id === sourceId)
+    if (sourceDef == null) {
+      throw new BiForbiddenError('источник не найден в реестре')
+    }
+    const hiddenColumns = hiddenColumnsFor(def, actor.role)
+    let result: BiSqlResult
+    try {
+      const source = this.sourceFor(sourceDef.id)
+      result = runAdhocSql(source, sql, { limit, hiddenColumns })
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      result = {
+        status: 'unknown',
+        columns: [],
+        rows: [],
+        rowCount: 0,
+        truncated: false,
+        reason: `не удалось выполнить SQL: ${message}`,
+        ms: Math.round(performance.now() - started),
+        sql,
+      }
+    }
+    this.recordAudit(actor, {
+      action: 'sql',
+      sql,
+      status: result.status,
+      rowCount: result.rowCount,
+      ms: performance.now() - started,
+      detail: result.reason ?? null,
+    })
+    return result
+  }
+
+  // ---------- Аудит (B2) ----------
+
+  listAudit(actor: BiActor = LOCAL_OWNER, limit = 50): BiAuditRecord[] {
+    this.requireRole(actor, ['owner'])
+    const clamped = Math.min(Math.max(Math.trunc(limit), 1), 500)
+    return this.store.listAudit(actor.workspaceId, clamped)
   }
 
   close(): void {
@@ -276,6 +1072,13 @@ export class BiService {
       }
     }
     this.sources.clear()
+    if (this.ownsStore) {
+      try {
+        this.store.close()
+      } catch {
+        // Закрытие метаданных не должно ронять сервер.
+      }
+    }
   }
 }
 
@@ -306,4 +1109,12 @@ export function periodForGraphQL(period: BiPeriodInput): {
     year: copy.year ?? null,
     month: copy.month ?? null,
   }
+}
+
+export function existsBiMetaFile(path: string): boolean {
+  return existsSync(path)
+}
+
+export function randomBiId(): string {
+  return randomUUID()
 }

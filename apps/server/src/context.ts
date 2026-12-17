@@ -44,6 +44,8 @@ export interface AppContext {
     articleAggregates: DataLoader<string, ArticleAggregateRow>
     sourceById: DataLoader<string, SourceOverview | null>
   }
+  /** Токен BI-сессии из Authorization: Bearer … или X-BI-Token (B2). */
+  biToken: string | null
 }
 
 export interface ArticleAggregateRow {
@@ -224,7 +226,27 @@ function createSourceByIdLoader(): DataLoader<string, SourceOverview | null> {
 }
 
 /** Контекст запроса: свежие DataLoader — батчинг и дедупликация в пределах запроса. */
-export function createContext(): AppContext {
+/** Токен BI из заголовков запроса: Authorization: Bearer … или X-BI-Token. */
+function biTokenFromHeaders(headers?: {
+  authorization?: string | string[]
+  'x-bi-token'?: string | string[]
+}): string | null {
+  const rawAuth = headers?.authorization
+  const auth = Array.isArray(rawAuth) ? rawAuth[0] : rawAuth
+  if (typeof auth === 'string') {
+    const match = /^Bearer\s+(.+)$/i.exec(auth.trim())
+    if (match?.[1] != null && match[1].trim().length > 0) {
+      return match[1].trim()
+    }
+  }
+  const rawToken = headers?.['x-bi-token']
+  const token = Array.isArray(rawToken) ? rawToken[0] : rawToken
+  return typeof token === 'string' && token.trim().length > 0 ? token.trim() : null
+}
+
+export function createContext(request?: {
+  headers?: { authorization?: string | string[]; 'x-bi-token'?: string | string[] }
+}): AppContext {
   return {
     loaders: {
       weatherStats: createWeatherStatsLoader(),
@@ -232,5 +254,6 @@ export function createContext(): AppContext {
       articleAggregates: createArticleAggregatesLoader(),
       sourceById: createSourceByIdLoader(),
     },
+    biToken: biTokenFromHeaders(request?.headers),
   }
 }

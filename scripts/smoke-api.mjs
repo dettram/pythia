@@ -1172,6 +1172,65 @@ const biSmokeQuery = `
         params
       }
     }
+    biAuthState {
+      authRequired
+      canSetupOwner
+      adhocSqlEnabled
+      currentUser {
+        login
+        role
+      }
+    }
+    biPulse(period: { kind: LAST_DAYS, days: 30 }) {
+      metric
+      label
+      status
+      rawValue
+      changePct
+      summary
+      goal {
+        target
+        direction
+      }
+    }
+    biDashboards {
+      id
+      title
+      widgets {
+        id
+        title
+        kind
+        size
+        query {
+          metric
+          limit
+          action
+          order
+        }
+      }
+    }
+    biDrill(
+      input: {
+        metric: "sales.revenue"
+        period: { kind: LAST_DAYS, days: 30 }
+        filters: [{ dimension: "region", values: ["moscow"] }]
+      }
+      limit: 3
+    ) {
+      status
+      total
+      truncated
+      columns {
+        id
+        label
+      }
+      rows
+      reason
+      provenance {
+        sql
+        params
+      }
+    }
   }
 `
 
@@ -1213,8 +1272,59 @@ async function runBiSmoke() {
     console.error('BI SMOKE FAILED: значение фильтра не связано bind-параметром')
     process.exit(1)
   }
+
+  const authState = data.biAuthState
+  if (
+    authState?.authRequired !== false ||
+    authState?.canSetupOwner !== true ||
+    authState?.currentUser != null ||
+    authState?.adhocSqlEnabled !== false
+  ) {
+    console.error(`BI SMOKE FAILED: неожиданное состояние входа BI (${JSON.stringify(authState)})`)
+    process.exit(1)
+  }
+
+  const pulse = Array.isArray(data.biPulse) ? data.biPulse : []
+  const revenueCard = pulse.find((card) => card.metric === 'sales.revenue')
+  if (pulse.length < 10 || revenueCard?.status !== 'ANSWER' || revenueCard?.rawValue == null) {
+    console.error('BI SMOKE FAILED: пульс показателей не вернул карточку выручки')
+    process.exit(1)
+  }
+
+  const dashboards = Array.isArray(data.biDashboards) ? data.biDashboards : []
+  const firstDashboard = dashboards[0]
+  if (
+    dashboards.length === 0 ||
+    firstDashboard?.id == null ||
+    !Array.isArray(firstDashboard.widgets) ||
+    firstDashboard.widgets.length === 0 ||
+    firstDashboard.widgets.some((widget) => typeof widget?.query?.metric !== 'string')
+  ) {
+    console.error('BI SMOKE FAILED: дашборды BI пусты или виджеты без семантической рамки')
+    process.exit(1)
+  }
+
+  const drill = data.biDrill
+  const drillSql = drill?.provenance?.sql ?? ''
+  const drillParams = drill?.provenance?.params ?? []
+  if (
+    drill?.status !== 'ANSWER' ||
+    !Array.isArray(drill.rows) ||
+    drill.rows.length !== 3 ||
+    drill.truncated !== true ||
+    (drill.total ?? 0) <= 3 ||
+    !Array.isArray(drill.columns) ||
+    drill.columns.length === 0 ||
+    !drillSql.includes('?') ||
+    drillSql.includes('moscow') ||
+    !drillParams.includes('moscow')
+  ) {
+    console.error(`BI SMOKE FAILED: drill-down не ответил по контракту (${JSON.stringify(drill)})`)
+    process.exit(1)
+  }
+
   console.log(
-    `bi smoke: метрик=${catalog.metrics.length}, измерений=${catalog.dimensions.length}, ответ=${ask.answer.value}, sql=${sql}`,
+    `bi smoke: метрик=${catalog.metrics.length}, измерений=${catalog.dimensions.length}, ответ=${ask.answer.value}, пульс=${pulse.length}, дашбордов=${dashboards.length}, drill=${drill.rows.length}/${drill.total}, sql=${sql}`,
   )
 }
 

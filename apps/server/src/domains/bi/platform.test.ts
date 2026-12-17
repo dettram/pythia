@@ -141,28 +141,48 @@ describe('платформа BI: CI и скрипты', () => {
   })
 })
 
-describe('платформа BI: схема и безопасность B0', () => {
+describe('платформа BI: схема и безопасность B0–B2', () => {
   const schema = buildSubgraphSchema([{ typeDefs: biTypeDefs, resolvers: biResolvers }])
 
-  it('собирается как подграфа и объявляет biCatalog, biQuery, biAsk', () => {
+  it('собирается как подграфа и объявляет поля каталога, запросов, дашбордов и входа', () => {
     const query = schema.getQueryType()
     expect(query?.name).toBe('Query')
     const fields = Object.keys(query?.getFields() ?? {})
-    expect(fields).toEqual(expect.arrayContaining(['biCatalog', 'biQuery', 'biAsk']))
+    // `_service` — служебное поле Federation, не публичный контракт.
+    expect(fields.filter((field) => field !== '_service').sort()).toEqual([
+      'biAsk',
+      'biAudit',
+      'biAuthState',
+      'biCatalog',
+      'biDashboard',
+      'biDashboards',
+      'biDrill',
+      'biPulse',
+      'biQuery',
+      'biSql',
+      'biUsers',
+      'biWorkspaces',
+    ])
+    expect(fields).not.toContain('collectNow')
   })
 
-  it('не содержит мутаций/записи и ad-hoc SQL во входах', () => {
+  it('мутации BI ограничены дашбордами, входом и владельцем; подписок нет', () => {
     const mutation = schema.getMutationType()
-    expect(Object.keys(mutation?.getFields() ?? {})).toEqual([])
+    expect(Object.keys(mutation?.getFields() ?? {}).sort()).toEqual([
+      'biCreateDashboard',
+      'biCreateUser',
+      'biCreateWorkspace',
+      'biDeleteDashboard',
+      'biLogin',
+      'biLogout',
+      'biSetUserRole',
+      'biSetupOwner',
+      'biUpdateDashboard',
+    ])
     expect(schema.getSubscriptionType() ?? null).toBeNull()
+  })
 
-    // `_service` — служебное поле Federation, не публичный контракт.
-    const queryFields = Object.keys(schema.getQueryType()?.getFields() ?? {})
-      .filter((field) => field !== '_service')
-      .sort()
-    expect(queryFields).toEqual(['biAsk', 'biCatalog', 'biQuery'])
-    expect(queryFields).not.toContain('collectNow')
-
+  it('во входах нет SQL, а SQL-текст допустим только в выходных типах происхождения/консоли', () => {
     interface TypeShape {
       name: string
       getFields?: () => Record<string, unknown>
@@ -175,18 +195,21 @@ describe('платформа BI: схема и безопасность B0', () 
       if (typeof type.getInterfaces === 'function') {
         for (const fieldName of fieldNames) {
           if (fieldName === 'sql') {
-            expect(type.name).toBe('BiProvenance')
+            expect(['BiProvenance', 'BiSqlResult', 'BiAuditEntry']).toContain(type.name)
           }
         }
       } else {
         const inputFields = fieldNames.map((field) => field.toLowerCase())
         expect(inputFields, `вход ${type.name}`).not.toContain('sql')
         expect(inputFields, `вход ${type.name}`).not.toContain('rawsql')
+        // Входы BI не принимают готовый SQL/формулы и не содержат путей/URL источников.
+        expect(inputFields, `вход ${type.name}`).not.toContain('url')
+        expect(inputFields, `вход ${type.name}`).not.toContain('path')
       }
     }
   })
 
-  it('каталог не раскрывает пути к файлам источников', () => {
+  it('каталог не раскрывает пути и URL источников', () => {
     const sourceInfo = schema.getType('BiSourceInfo') as unknown as
       { getFields?: () => Record<string, unknown> } | undefined
     expect(typeof sourceInfo?.getFields).toBe('function')

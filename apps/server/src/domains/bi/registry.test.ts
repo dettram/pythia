@@ -248,9 +248,11 @@ describe('BiRegistry: валидный реестр, хелперы и ката�
       synonyms: ['выручка', 'оборот'],
       dimensions: ['sales.region'],
       freshness: 'ежедневно до 06:00',
+      goal: null,
     })
     expect(catalog.metrics[1]?.unit).toBeNull()
     expect(catalog.metrics[1]?.freshness).toBeNull()
+    expect(catalog.metrics[1]?.goal).toBeNull()
     expect(catalog.metrics[1]?.defaultPeriod).toEqual({ kind: 'month', month: 12, year: 2026 })
     expect(catalog.dimensions[0]).toEqual({
       id: 'sales.region',
@@ -630,5 +632,465 @@ describe('BiRegistry: JSON и источники', () => {
     sourceOf(missingFile, 'sales.orders').path = 'нет/такого/файла.csv'
     const loaded = validateBiDefinition(missingFile, '/srv/bi')
     expect(getBiSource(loaded.definition, 'sales.orders')?.path).toBe('нет/такого/файла.csv')
+  })
+})
+
+function restSource(): Raw {
+  return {
+    id: 'sales.api',
+    label: 'Заказы из API',
+    kind: 'rest',
+    path: 'data/api-cache.sqlite',
+    url: 'https://api.example.com/orders',
+    dataPath: 'result.rows',
+    fieldMap: { day: 'date', region: 'region_name' },
+    table: 'orders',
+    timeColumn: 'day',
+    columns: { day: 'date', region: 'text', amount: 'real' },
+    columnLabels: { day: 'Дата', amount: 'Сумма' },
+  }
+}
+
+function withRest(reg: Raw): Raw {
+  asList(reg.sources, 'sources').push(restSource())
+  return reg
+}
+
+function restOf(reg: Raw): Raw {
+  return sourceOf(reg, 'sales.api')
+}
+
+describe('BiRegistry: источники rest, fieldMap и columnLabels', () => {
+  it('валидный rest-источник сохраняет url, dataPath, fieldMap и columnLabels', () => {
+    const loaded = validateBiDefinition(withRest(rawRegistry()), '/srv/bi')
+    const source = getBiSource(loaded.definition, 'sales.api')
+    expect(source?.kind).toBe('rest')
+    expect(source?.url).toBe('https://api.example.com/orders')
+    expect(source?.dataPath).toBe('result.rows')
+    expect(source?.fieldMap).toEqual({ day: 'date', region: 'region_name' })
+    expect(source?.columnLabels).toEqual({ day: 'Дата', amount: 'Сумма' })
+  })
+
+  it('необязательные поля rest можно не задавать', () => {
+    const reg = withRest(rawRegistry())
+    delete restOf(reg).dataPath
+    delete restOf(reg).fieldMap
+    delete restOf(reg).columnLabels
+    const loaded = validateBiDefinition(reg, '/srv/bi')
+    const source = getBiSource(loaded.definition, 'sales.api')
+    expect(source?.dataPath).toBeUndefined()
+    expect(source?.fieldMap).toBeUndefined()
+    expect(source?.columnLabels).toBeUndefined()
+  })
+
+  it('columnLabels допустим для csv и сохраняется', () => {
+    const reg = rawRegistry()
+    sourceOf(reg, 'sales.orders').columnLabels = { region: 'Регион', amount: 'Сумма' }
+    const loaded = validateBiDefinition(reg, '/srv/bi')
+    expect(getBiSource(loaded.definition, 'sales.orders')?.columnLabels).toEqual({
+      region: 'Регион',
+      amount: 'Сумма',
+    })
+  })
+
+  it('rest без url, с пустым url или url без схемы отклоняется', () => {
+    for (const url of [undefined, null, '  ', 'https://', 'http://']) {
+      const reg = withRest(rawRegistry())
+      restOf(reg).url = url
+      const error = loadJson(reg)
+      expect(error.field).toBe('url')
+      expect(error.path).toBe('sources[2].url')
+    }
+  })
+
+  it('rest с url не http(s) отклоняется', () => {
+    for (const url of ['ftp://api.example.com/orders', 'api.example.com/orders', 'http:/x']) {
+      const reg = withRest(rawRegistry())
+      restOf(reg).url = url
+      const error = loadJson(reg)
+      expect(error.field).toBe('url')
+      expect(error.message).toContain('http://')
+    }
+  })
+
+  it('rest без файла кэша (path) отклоняется', () => {
+    const reg = withRest(rawRegistry())
+    delete restOf(reg).path
+    const error = loadJson(reg)
+    expect(error.field).toBe('path')
+    expect(error.path).toBe('sources[2].path')
+  })
+
+  it('url, dataPath и fieldMap у csv/sqlite отклоняются', () => {
+    const samples: Record<string, unknown> = {
+      url: 'https://api.example.com/orders',
+      dataPath: 'data',
+      fieldMap: { day: 'date' },
+    }
+    for (const [key, value] of Object.entries(samples)) {
+      const reg = rawRegistry()
+      sourceOf(reg, 'sales.orders')[key] = value
+      const error = loadJson(reg)
+      expect(error.field).toBe(key)
+      expect(error.path).toBe(`sources[0].${key}`)
+      expect(error.message).toContain('только для вида rest')
+    }
+  })
+
+  it('fieldMap на неизвестную колонку, пустое поле или не-объект отклоняется', () => {
+    const unknownColumn = withRest(rawRegistry())
+    restOf(unknownColumn).fieldMap = { missing: 'x' }
+    const unknownError = loadJson(unknownColumn)
+    expect(unknownError.field).toBe('missing')
+    expect(unknownError.path).toBe('sources[2].fieldMap.missing')
+    expect(unknownError.message).toContain('неизвестную колонку')
+
+    const emptyField = withRest(rawRegistry())
+    restOf(emptyField).fieldMap = { day: '  ' }
+    const emptyError = loadJson(emptyField)
+    expect(emptyError.field).toBe('day')
+    expect(emptyError.message).toContain('непустой строкой')
+
+    const nonStringField = withRest(rawRegistry())
+    restOf(nonStringField).fieldMap = { day: 42 }
+    expect(loadJson(nonStringField).field).toBe('day')
+
+    const notObject = withRest(rawRegistry())
+    restOf(notObject).fieldMap = ['day']
+    const notObjectError = loadJson(notObject)
+    expect(notObjectError.field).toBe('fieldMap')
+    expect(notObjectError.message).toContain('объектом')
+  })
+
+  it('пустой dataPath отклоняется', () => {
+    const reg = withRest(rawRegistry())
+    restOf(reg).dataPath = '  '
+    const error = loadJson(reg)
+    expect(error.field).toBe('dataPath')
+    expect(error.path).toBe('sources[2].dataPath')
+  })
+
+  it('columnLabels на неизвестную колонку, пустую подпись или не-объект отклоняется', () => {
+    const unknownColumn = rawRegistry()
+    sourceOf(unknownColumn, 'sales.orders').columnLabels = { missing: 'X' }
+    const unknownError = loadJson(unknownColumn)
+    expect(unknownError.field).toBe('missing')
+    expect(unknownError.path).toBe('sources[0].columnLabels.missing')
+    expect(unknownError.message).toContain('неизвестной колонки')
+
+    const emptyLabel = rawRegistry()
+    sourceOf(emptyLabel, 'sales.orders').columnLabels = { region: ' ' }
+    const emptyError = loadJson(emptyLabel)
+    expect(emptyError.field).toBe('region')
+    expect(emptyError.message).toContain('непустой строкой')
+
+    const nonStringLabel = rawRegistry()
+    sourceOf(nonStringLabel, 'sales.orders').columnLabels = { region: 1 }
+    expect(loadJson(nonStringLabel).field).toBe('region')
+
+    const notObject = rawRegistry()
+    sourceOf(notObject, 'sales.orders').columnLabels = 'region'
+    const notObjectError = loadJson(notObject)
+    expect(notObjectError.field).toBe('columnLabels')
+    expect(notObjectError.message).toContain('объектом')
+  })
+})
+
+describe('BiRegistry: цель метрики goal', () => {
+  it('goal сохраняется и попадает в каталог', () => {
+    const reg = rawRegistry()
+    metricOf(reg, 'sales.revenue').goal = { target: 1200000, direction: 'up' }
+    metricOf(reg, 'sales.avg_check').goal = { target: 3500.5, direction: 'down' }
+    const loaded = validateBiDefinition(reg, '/srv/bi')
+    expect(getBiMetric(loaded.definition, 'sales.revenue')?.goal).toEqual({
+      target: 1200000,
+      direction: 'up',
+    })
+    expect(getBiMetric(loaded.definition, 'sales.avg_check')?.goal).toEqual({
+      target: 3500.5,
+      direction: 'down',
+    })
+    const catalog = biCatalogInfo(loaded.definition)
+    expect(catalog.metrics[0]?.goal).toEqual({ target: 1200000, direction: 'up' })
+    expect(catalog.metrics[1]?.goal).toEqual({ target: 3500.5, direction: 'down' })
+  })
+
+  it('goal необязателен; null и отсутствие дают undefined', () => {
+    const absent = validateBiDefinition(rawRegistry(), '/srv/bi')
+    expect(getBiMetric(absent.definition, 'sales.revenue')?.goal).toBeUndefined()
+
+    const withNull = rawRegistry()
+    metricOf(withNull, 'sales.revenue').goal = null
+    const loaded = validateBiDefinition(withNull, '/srv/bi')
+    expect(getBiMetric(loaded.definition, 'sales.revenue')?.goal).toBeUndefined()
+  })
+
+  it('goal не-объект отклоняется', () => {
+    const reg = rawRegistry()
+    metricOf(reg, 'sales.revenue').goal = 'вверх'
+    const error = loadJson(reg)
+    expect(error.field).toBe('goal')
+    expect(error.path).toBe('metrics[0].goal')
+    expect(error.message).toContain('объектом')
+  })
+
+  it('target не конечное число отклоняется', () => {
+    for (const target of [NaN, Infinity, -Infinity, '100', null]) {
+      const reg = rawRegistry()
+      metricOf(reg, 'sales.revenue').goal = { target, direction: 'up' }
+      const error = registryError(() => validateBiDefinition(reg, '/srv/bi'))
+      expect(error.field).toBe('target')
+      expect(error.path).toBe('metrics[0].goal.target')
+      expect(error.message).toContain('конечным числом')
+    }
+
+    const missingTarget = rawRegistry()
+    metricOf(missingTarget, 'sales.revenue').goal = { direction: 'up' }
+    expect(loadJson(missingTarget).field).toBe('target')
+  })
+
+  it('direction вне up/down отклоняется', () => {
+    for (const direction of ['sideways', 'UP', '', 1, null, undefined]) {
+      const reg = rawRegistry()
+      metricOf(reg, 'sales.revenue').goal = { target: 100, direction }
+      const error = loadJson(reg)
+      expect(error.field).toBe('direction')
+      expect(error.path).toBe('metrics[0].goal.direction')
+      expect(error.message).toContain('up или down')
+    }
+  })
+
+  it('неизвестное поле внутри goal отклоняется', () => {
+    const reg = rawRegistry()
+    metricOf(reg, 'sales.revenue').goal = { target: 100, direction: 'up', unit: '₽' }
+    const error = loadJson(reg)
+    expect(error.field).toBe('unit')
+    expect(error.path).toBe('metrics[0].goal.unit')
+    expect(error.message).toContain('неизвестное поле')
+  })
+})
+
+function withPolicies(policies: unknown): Raw {
+  const reg = rawRegistry()
+  reg.policies = policies
+  return reg
+}
+
+function validRowPolicy(): Raw {
+  return {
+    id: 'rp-msk',
+    dimension: 'sales.region',
+    values: ['msk'],
+    roles: ['analyst', 'viewer'],
+  }
+}
+
+function validHiddenColumn(): Raw {
+  return { id: 'hc-amount', column: 'amount', roles: ['viewer'] }
+}
+
+describe('BiRegistry: политики policies (row/column)', () => {
+  it('валидные rowPolicies и hiddenColumns сохраняются', () => {
+    const reg = withPolicies({
+      rowPolicies: [validRowPolicy()],
+      hiddenColumns: [validHiddenColumn()],
+    })
+    const loaded = validateBiDefinition(reg, '/srv/bi')
+    expect(loaded.definition.policies).toEqual({
+      rowPolicies: [
+        {
+          id: 'rp-msk',
+          dimension: 'sales.region',
+          values: ['msk'],
+          roles: ['analyst', 'viewer'],
+        },
+      ],
+      hiddenColumns: [{ id: 'hc-amount', column: 'amount', roles: ['viewer'] }],
+    })
+    expect(biCatalogInfo(loaded.definition).metrics).toHaveLength(2)
+  })
+
+  it('колоночная политика может ссылаться на колонку любого источника', () => {
+    const reg = withPolicies({
+      hiddenColumns: [{ id: 'hc-country', column: 'country', roles: ['owner'] }],
+    })
+    const loaded = validateBiDefinition(reg, '/srv/bi')
+    expect(loaded.definition.policies?.hiddenColumns?.[0]?.column).toBe('country')
+  })
+
+  it('политики необязательны; можно задать только один вид', () => {
+    const absent = validateBiDefinition(rawRegistry(), '/srv/bi')
+    expect(absent.definition.policies).toBeUndefined()
+
+    const onlyRows = withPolicies({ rowPolicies: [validRowPolicy()] })
+    const loadedRows = validateBiDefinition(onlyRows, '/srv/bi')
+    expect(loadedRows.definition.policies?.hiddenColumns).toBeUndefined()
+    expect(loadedRows.definition.policies?.rowPolicies).toHaveLength(1)
+  })
+
+  it('policies не-объект и неизвестное поле верхнего уровня отклоняются', () => {
+    const notObject = withPolicies(['rp-msk'])
+    const notObjectError = loadJson(notObject)
+    expect(notObjectError.field).toBe('policies')
+    expect(notObjectError.message).toContain('объектом')
+
+    const unknownKey = withPolicies({ rowPolicies: [], extra: true })
+    const unknownError = loadJson(unknownKey)
+    expect(unknownError.field).toBe('extra')
+    expect(unknownError.path).toBe('policies.extra')
+    expect(unknownError.message).toContain('неизвестное поле')
+  })
+
+  it('rowPolicies и hiddenColumns обязаны быть массивами', () => {
+    const rows = withPolicies({ rowPolicies: validRowPolicy() })
+    const rowsError = loadJson(rows)
+    expect(rowsError.field).toBe('rowPolicies')
+    expect(rowsError.message).toContain('массивом')
+
+    const columns = withPolicies({ hiddenColumns: validHiddenColumn() })
+    const columnsError = loadJson(columns)
+    expect(columnsError.field).toBe('hiddenColumns')
+    expect(columnsError.message).toContain('массивом')
+
+    const rowItem = withPolicies({ rowPolicies: ['rp-msk'] })
+    expect(loadJson(rowItem).message).toContain('объектом')
+
+    const columnItem = withPolicies({ hiddenColumns: ['hc-amount'] })
+    expect(loadJson(columnItem).message).toContain('объектом')
+  })
+
+  it('rowPolicy с неизвестным измерением отклоняется', () => {
+    const reg = withPolicies({
+      rowPolicies: [{ ...validRowPolicy(), dimension: 'sales.missing' }],
+    })
+    const error = loadJson(reg)
+    expect(error.field).toBe('dimension')
+    expect(error.path).toBe('policies.rowPolicies[0].dimension')
+    expect(error.message).toContain('неизвестное измерение')
+  })
+
+  it('rowPolicy со значением вне values измерения отклоняется', () => {
+    const reg = withPolicies({
+      rowPolicies: [{ ...validRowPolicy(), values: ['msk', 'tver'] }],
+    })
+    const error = loadJson(reg)
+    expect(error.field).toBe('values')
+    expect(error.path).toBe('policies.rowPolicies[0].values[1]')
+    expect(error.message).toContain('не описано')
+  })
+
+  it('rowPolicy с пустыми, повторными или нестроковыми values отклоняется', () => {
+    const empty = withPolicies({ rowPolicies: [{ ...validRowPolicy(), values: [] }] })
+    expect(loadJson(empty).field).toBe('values')
+    expect(loadJson(empty).message).toContain('не может быть пустым')
+
+    const notArray = withPolicies({ rowPolicies: [{ ...validRowPolicy(), values: 'msk' }] })
+    const notArrayError = loadJson(notArray)
+    expect(notArrayError.field).toBe('values')
+    expect(notArrayError.message).toContain('массивом')
+
+    const blank = withPolicies({ rowPolicies: [{ ...validRowPolicy(), values: ['  '] }] })
+    expect(loadJson(blank).field).toBe('values')
+
+    const duplicate = withPolicies({
+      rowPolicies: [{ ...validRowPolicy(), values: ['msk', 'msk'] }],
+    })
+    const duplicateError = loadJson(duplicate)
+    expect(duplicateError.field).toBe('values')
+    expect(duplicateError.message).toContain('повторяется')
+  })
+
+  it('rowPolicy с пустыми, неверными или повторными ролями отклоняется', () => {
+    const empty = withPolicies({ rowPolicies: [{ ...validRowPolicy(), roles: [] }] })
+    const emptyError = loadJson(empty)
+    expect(emptyError.field).toBe('roles')
+    expect(emptyError.message).toContain('не может быть пустым')
+
+    const unknown = withPolicies({ rowPolicies: [{ ...validRowPolicy(), roles: ['admin'] }] })
+    const unknownError = loadJson(unknown)
+    expect(unknownError.field).toBe('roles')
+    expect(unknownError.path).toBe('policies.rowPolicies[0].roles[0]')
+    expect(unknownError.message).toContain('owner, analyst или viewer')
+
+    const duplicate = withPolicies({
+      rowPolicies: [{ ...validRowPolicy(), roles: ['viewer', 'viewer'] }],
+    })
+    const duplicateError = loadJson(duplicate)
+    expect(duplicateError.field).toBe('roles')
+    expect(duplicateError.message).toContain('дважды')
+
+    const missing = withPolicies({ rowPolicies: [{ ...validRowPolicy(), roles: undefined }] })
+    const missingError = loadJson(missing)
+    expect(missingError.field).toBe('roles')
+    expect(missingError.message).toContain('не заданы')
+  })
+
+  it('rowPolicy с дублирующимся id отклоняется', () => {
+    const reg = withPolicies({ rowPolicies: [validRowPolicy(), validRowPolicy()] })
+    const error = loadJson(reg)
+    expect(error.field).toBe('id')
+    expect(error.path).toBe('policies.rowPolicies[1].id')
+    expect(error.message).toContain('повторно')
+  })
+
+  it('rowPolicy с неизвестным полем отклоняется', () => {
+    const reg = withPolicies({
+      rowPolicies: [{ ...validRowPolicy(), workspace: 'w1' }],
+    })
+    const error = loadJson(reg)
+    expect(error.field).toBe('workspace')
+    expect(error.path).toBe('policies.rowPolicies[0].workspace')
+    expect(error.message).toContain('неизвестное поле')
+  })
+
+  it('hiddenColumn с неизвестной или пустой колонкой отклоняется', () => {
+    const unknown = withPolicies({
+      hiddenColumns: [{ ...validHiddenColumn(), column: 'missing' }],
+    })
+    const unknownError = loadJson(unknown)
+    expect(unknownError.field).toBe('column')
+    expect(unknownError.path).toBe('policies.hiddenColumns[0].column')
+    expect(unknownError.message).toContain('ни в одном источнике')
+
+    const blank = withPolicies({ hiddenColumns: [{ ...validHiddenColumn(), column: '  ' }] })
+    const blankError = loadJson(blank)
+    expect(blankError.field).toBe('column')
+    expect(blankError.message).toContain('непустая строка')
+  })
+
+  it('hiddenColumn с дублирующимся id отклоняется', () => {
+    const reg = withPolicies({
+      hiddenColumns: [validHiddenColumn(), validHiddenColumn()],
+    })
+    const error = loadJson(reg)
+    expect(error.field).toBe('id')
+    expect(error.path).toBe('policies.hiddenColumns[1].id')
+    expect(error.message).toContain('повторно')
+  })
+
+  it('hiddenColumn с пустыми или неверными ролями отклоняется', () => {
+    const empty = withPolicies({
+      hiddenColumns: [{ ...validHiddenColumn(), roles: [] }],
+    })
+    const emptyError = loadJson(empty)
+    expect(emptyError.field).toBe('roles')
+    expect(emptyError.message).toContain('не может быть пустым')
+
+    const unknown = withPolicies({
+      hiddenColumns: [{ ...validHiddenColumn(), roles: ['root'] }],
+    })
+    const unknownError = loadJson(unknown)
+    expect(unknownError.field).toBe('roles')
+    expect(unknownError.message).toContain('owner, analyst или viewer')
+  })
+
+  it('hiddenColumn с неизвестным полем отклоняется', () => {
+    const reg = withPolicies({
+      hiddenColumns: [{ ...validHiddenColumn(), reason: 'секрет' }],
+    })
+    const error = loadJson(reg)
+    expect(error.field).toBe('reason')
+    expect(error.path).toBe('policies.hiddenColumns[0].reason')
+    expect(error.message).toContain('неизвестное поле')
   })
 })

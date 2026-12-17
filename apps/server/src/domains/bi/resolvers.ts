@@ -568,8 +568,11 @@ export const biResolvers = {
     biWorkspaces: guarded((_parent: unknown, _args: unknown, context?: BiResolverContext) =>
       getBiService().listWorkspaces(actorFromContext(context)).map(workspaceForGraphQL),
     ),
-    biUsers: guarded((_parent: unknown, _args: unknown, context?: BiResolverContext) =>
-      getBiService().listUsers(actorFromContext(context)).map(userForGraphQL),
+    biUsers: guarded(
+      (_parent: unknown, args: { workspaceId?: string | null }, context?: BiResolverContext) =>
+        getBiService()
+          .listUsers(actorFromContext(context), args.workspaceId ?? null)
+          .map(userForGraphQL),
     ),
   },
   Mutation: {

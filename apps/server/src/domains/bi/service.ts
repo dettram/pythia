@@ -26,7 +26,7 @@ import { drillBiQuery } from './drill.js'
 import { answerBiFrame } from './engine.js'
 import { parseBiRegistryJson, validateBiDefinition } from './registry.js'
 import { runAdhocSql } from './sql-sandbox.js'
-import { BiStore } from './store.js'
+import { BiStore, BiStoreError } from './store.js'
 import { resolveBiPeriod } from './time.js'
 import type {
   BiActor,
@@ -485,9 +485,20 @@ export class BiService {
     }
   }
 
-  listUsers(actor: BiActor = LOCAL_OWNER): BiUserRecord[] {
+  listUsers(actor: BiActor = LOCAL_OWNER, workspaceId?: string | null): BiUserRecord[] {
     this.requireRole(actor, ['owner'])
-    return this.store.listUsers(actor.workspaceId)
+    const target =
+      typeof workspaceId === 'string' && workspaceId.trim().length > 0
+        ? workspaceId.trim()
+        : actor.workspaceId
+    if (target !== actor.workspaceId && this.store.getWorkspace(target) == null) {
+      throw new BiStoreError(
+        'WORKSPACE_NOT_FOUND',
+        'Рабочее пространство не найдено',
+        'workspaceId',
+      )
+    }
+    return this.store.listUsers(target)
   }
 
   createUser(

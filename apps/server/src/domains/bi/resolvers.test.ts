@@ -424,6 +424,16 @@ describe('BI GraphQL: роли, дашборды и аудит', () => {
       role: 'ANALYST',
       workspaceId: workspace.id,
     })
+    const users = dataOf(
+      await exec(
+        `query ($workspaceId: ID) { biUsers(workspaceId: $workspaceId) { login workspaceId } }`,
+        { workspaceId: workspace.id },
+        { biToken: ownerToken },
+      ),
+    )
+    expect(arr(users.biUsers).map((user) => rec(user).login)).toEqual(['lead'])
+    const ownUsers = dataOf(await exec(`{ biUsers { login } }`, undefined, { biToken: ownerToken }))
+    expect(arr(ownUsers.biUsers).map((user) => rec(user).login)).toEqual(['owner'])
   })
 })
 

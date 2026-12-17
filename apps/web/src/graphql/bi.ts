@@ -658,10 +658,14 @@ export interface BiUsersData {
   biUsers: BiUser[]
 }
 
-export const BI_USERS_QUERY: TypedDocumentNode<BiUsersData> = gql`
+export interface BiUsersVariables {
+  workspaceId?: string | null
+}
+
+export const BI_USERS_QUERY: TypedDocumentNode<BiUsersData, BiUsersVariables> = gql`
   ${USER_FIELDS}
-  query BiUsers {
-    biUsers {
+  query BiUsers($workspaceId: ID) {
+    biUsers(workspaceId: $workspaceId) {
       ...BiUserFields
     }
   }
@@ -806,13 +810,26 @@ export interface BiCreateUserVariables {
   password: string
   name: string
   role: BiRole
+  workspaceId?: string | null
 }
 
 export const BI_CREATE_USER_MUTATION: TypedDocumentNode<BiCreateUserData, BiCreateUserVariables> =
   gql`
     ${USER_FIELDS}
-    mutation BiCreateUser($login: String!, $password: String!, $name: String!, $role: BiRole!) {
-      biCreateUser(login: $login, password: $password, name: $name, role: $role) {
+    mutation BiCreateUser(
+      $login: String!
+      $password: String!
+      $name: String!
+      $role: BiRole!
+      $workspaceId: ID
+    ) {
+      biCreateUser(
+        login: $login
+        password: $password
+        name: $name
+        role: $role
+        workspaceId: $workspaceId
+      ) {
         ...BiUserFields
       }
     }

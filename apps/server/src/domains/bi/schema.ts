@@ -28,8 +28,8 @@ export const biTypeDefs = gql`
     biAuthState: BiAuthState!
     "Рабочие пространства (владелец)."
     biWorkspaces: [BiWorkspace!]!
-    "Пользователи рабочего пространства (владелец)."
-    biUsers: [BiUser!]!
+    "Пользователи рабочего пространства (владелец); workspaceId по умолчанию — своё пространство."
+    biUsers(workspaceId: ID): [BiUser!]!
   }
 
   type Mutation {

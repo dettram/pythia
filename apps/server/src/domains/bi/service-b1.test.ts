@@ -310,6 +310,9 @@ describe('BiService B2: локальный владелец, вход и рол�
     )
     expect(service.listAudit(ownerActor, 100).some((entry) => entry.login === 'lead')).toBe(false)
     expect(service.listAudit(actor, 100).some((entry) => entry.login === 'lead')).toBe(true)
+    expect(service.listUsers(ownerActor, workspace.id).map((item) => item.login)).toEqual(['lead'])
+    expect(service.listUsers(ownerActor).map((item) => item.login)).toEqual(['owner'])
+    expect(() => service.listUsers(ownerActor, 'no-such-workspace')).toThrow(BiStoreError)
     const counts = service.listWorkspaces(ownerActor)
     expect(counts.find((item) => item.id === workspace.id)?.userCount).toBe(1)
     expect(() =>

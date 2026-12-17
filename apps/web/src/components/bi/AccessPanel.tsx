@@ -24,8 +24,17 @@ const ROLE_OPTIONS: readonly { id: BiRole; label: string }[] = [
  * пространства. Пароли не показываются и не кэшируются после создания.
  */
 export function AccessPanel() {
-  const usersQuery = useQuery(BI_USERS_QUERY)
   const workspacesQuery = useQuery(BI_WORKSPACES_QUERY)
+  const workspaces = workspacesQuery.data?.biWorkspaces ?? []
+  const [selectedWorkspaceId, setSelectedWorkspaceId] = useState('')
+  const activeWorkspaceId = workspaces.some((workspace) => workspace.id === selectedWorkspaceId)
+    ? selectedWorkspaceId
+    : (workspaces.find((workspace) => workspace.id === 'default')?.id ??
+      workspaces[0]?.id ??
+      'default')
+  const usersQuery = useQuery(BI_USERS_QUERY, {
+    variables: { workspaceId: activeWorkspaceId },
+  })
   const [setRole] = useMutation(BI_SET_USER_ROLE_MUTATION)
   const [createUser, createState] = useMutation(BI_CREATE_USER_MUTATION)
   const [createWorkspace, workspaceState] = useMutation(BI_CREATE_WORKSPACE_MUTATION)
@@ -44,7 +53,8 @@ export function AccessPanel() {
   const [workspaceNotice, setWorkspaceNotice] = useState<string | null>(null)
 
   const users = usersQuery.data?.biUsers ?? []
-  const workspaces = workspacesQuery.data?.biWorkspaces ?? []
+  const activeWorkspaceName =
+    workspaces.find((workspace) => workspace.id === activeWorkspaceId)?.name ?? 'Основное'
 
   const changeRole = async (user: BiUser, role: BiRole) => {
     setRoleError(null)
@@ -78,13 +88,22 @@ export function AccessPanel() {
       return
     }
     try {
-      await createUser({ variables: { login, name, password: userPassword, role: userRole } })
+      await createUser({
+        variables: {
+          login,
+          name,
+          password: userPassword,
+          role: userRole,
+          workspaceId: activeWorkspaceId,
+        },
+      })
       setUserLogin('')
       setUserName('')
       setUserPassword('')
       setUserRole('VIEWER')
       setUserNotice('Пользователь создан.')
       await usersQuery.refetch()
+      await workspacesQuery.refetch()
     } catch (error) {
       setUserError(biErrorMessage(error, 'Не удалось создать пользователя. Проверьте данные.'))
     }
@@ -100,10 +119,14 @@ export function AccessPanel() {
       return
     }
     try {
-      await createWorkspace({ variables: { name } })
+      const result = await createWorkspace({ variables: { name } })
       setWorkspaceName('')
       setWorkspaceNotice('Рабочее пространство создано.')
       await workspacesQuery.refetch()
+      const createdId = result.data?.biCreateWorkspace.id
+      if (createdId != null) {
+        setSelectedWorkspaceId(createdId)
+      }
     } catch (error) {
       setWorkspaceError(
         biErrorMessage(error, 'Не удалось создать рабочее пространство. Проверьте название.'),
@@ -129,6 +152,26 @@ export function AccessPanel() {
       <div className="bi-access__grid">
         <div className="bi-access__col">
           <h4 className="bi-access__subtitle">Пользователи</h4>
+          <label className="bi-control">
+            <span>Рабочее пространство</span>
+            <select
+              className="bi-input bi-input--compact"
+              value={activeWorkspaceId}
+              aria-label="Рабочее пространство пользователей"
+              onChange={(event) => setSelectedWorkspaceId(event.target.value)}
+            >
+              {workspaces.length === 0 ? (
+                <option value="default">Основное</option>
+              ) : (
+                workspaces.map((workspace) => (
+                  <option key={workspace.id} value={workspace.id}>
+                    {workspace.name}
+                  </option>
+                ))
+              )}
+            </select>
+          </label>
+          <p className="bi-hint">Пользователи выбранного пространства: {activeWorkspaceName}.</p>
           {usersQuery.loading && users.length === 0 && (
             <OracleLoader text="Загружаю пользователей…" />
           )}

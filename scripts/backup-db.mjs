@@ -92,20 +92,21 @@ async function backupSqlite(sourcePath, target) {
 }
 
 async function main() {
+  const meta = biMetaPath()
+  if (meta.configured && !existsSync(meta.path)) {
+    console.error(`BACKUP FAILED: метабаза BI не найдена по BI_META_DB_PATH: ${meta.path}`)
+    process.exit(1)
+  }
   mkdirSync(backupDir, { recursive: true })
   const stampText = stamp(new Date())
   const target = join(backupDir, `pythia-${stampText}.sqlite`)
   const sizeMb = await backupSqlite(dbPath, target)
   console.log(`BACKUP OK: ${target} (${sizeMb} МБ), integrity_check: ok`)
 
-  const meta = biMetaPath()
   if (existsSync(meta.path)) {
     const metaTarget = join(backupDir, `bi-meta-${stampText}.sqlite`)
     const metaSizeMb = await backupSqlite(meta.path, metaTarget)
     console.log(`BACKUP OK: ${metaTarget} (${metaSizeMb} МБ), integrity_check: ok`)
-  } else if (meta.configured) {
-    console.error(`BACKUP FAILED: метабаза BI не найдена по BI_META_DB_PATH: ${meta.path}`)
-    process.exit(1)
   } else {
     console.log('BACKUP SKIP: bi-meta.sqlite не найдена (BI ещё не создавал метаданные)')
   }

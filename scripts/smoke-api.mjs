@@ -1328,5 +1328,47 @@ async function runBiSmoke() {
   )
 }
 
+const coreBase = (process.env.PYTHIA_CORE_URL ?? 'http://localhost:4001').replace(/\/+$/, '')
+
+/**
+ * Проверка публичных маршрутов ответа core: страница /share с OG-метатегами
+ * и детерминированная SVG-карточка /og/answer.svg (ARCHITECTURE / ADR-019).
+ */
+async function runShareSmoke() {
+  const question = encodeURIComponent('курс доллара')
+  const shareResponse = await fetch(`${coreBase}/share?q=${question}`, {
+    signal: AbortSignal.timeout(10_000),
+  })
+  const shareHtml = await shareResponse.text()
+  if (
+    !shareResponse.ok ||
+    !/<html/i.test(shareHtml) ||
+    !/og:title/i.test(shareHtml) ||
+    !/og:image/i.test(shareHtml) ||
+    !shareHtml.includes('/og/answer.svg')
+  ) {
+    console.error(
+      `SHARE SMOKE FAILED: /share ответил ${shareResponse.status}, нет HTML/OG-метатегов/ссылки на карточку`,
+    )
+    process.exit(1)
+  }
+
+  const ogResponse = await fetch(`${coreBase}/og/answer.svg?q=${question}`, {
+    signal: AbortSignal.timeout(10_000),
+  })
+  const contentType = ogResponse.headers.get('content-type') ?? ''
+  const ogSvg = await ogResponse.text()
+  if (!ogResponse.ok || !contentType.includes('image/svg+xml') || !/<svg/i.test(ogSvg)) {
+    console.error(
+      `SHARE SMOKE FAILED: /og/answer.svg ответил ${ogResponse.status} (${contentType}), ожидался SVG`,
+    )
+    process.exit(1)
+  }
+  console.log(
+    `share smoke: /share ${shareResponse.status} (${shareHtml.length} Б HTML с OG), /og/answer.svg ${ogResponse.status} (${ogSvg.length} Б SVG)`,
+  )
+}
+
 await runOracleCrossCheck()
 await runBiSmoke()
+await runShareSmoke()

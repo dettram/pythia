@@ -78,7 +78,9 @@ export function SqlPanel({ catalog }: { catalog: BiCatalog }) {
         <h3 className="panel__title" id="bi-sql-title">
           SQL-консоль
         </h3>
-        <span className="panel__hint">Только SELECT, база только на чтение · лимит 100 строк</span>
+        <span className="panel__hint">
+          Только SELECT, база только на чтение, без строковых RLS-политик · лимит 100 строк
+        </span>
       </div>
 
       <form className="bi-sql" onSubmit={submit}>

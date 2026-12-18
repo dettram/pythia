@@ -159,6 +159,7 @@ export function demoBiRegistry(databaseFile: string = DEMO_SALES_FILE): BiDefini
         defaultPeriod: DEFAULT_PERIOD,
         dimensions: ALL_DIMENSIONS,
         version: 1,
+        goal: { target: 7_000_000, direction: 'up' },
       },
       {
         id: 'sales.orders',

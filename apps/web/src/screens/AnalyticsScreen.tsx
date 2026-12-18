@@ -4,15 +4,17 @@ import { canEditRole, canUseSql, canViewAudit, effectiveRole, roleLabel } from '
 import { describeError } from '../errors'
 import { BI_AUTH_STATE_QUERY, BI_CATALOG_QUERY } from '../graphql/bi'
 import { AccessPanel } from '../components/bi/AccessPanel'
+import { AlertsPanel } from '../components/bi/AlertsPanel'
 import { AuditPanel } from '../components/bi/AuditPanel'
 import { AuthCard, LogoutButton } from '../components/bi/AuthForms'
 import { DashboardSection } from '../components/bi/DashboardSection'
+import { MetricCatalogPanel } from '../components/bi/MetricCatalogPanel'
 import { SqlPanel } from '../components/bi/SqlPanel'
 import { OracleEmpty } from '../components/OracleEmpty'
 import { OracleLoader } from '../components/OracleLoader'
 import '../bi.css'
 
-type AnalyticsSection = 'dashboard' | 'access' | 'sql' | 'audit'
+type AnalyticsSection = 'dashboard' | 'metrics' | 'alerts' | 'access' | 'sql' | 'audit'
 
 /**
  * Экран «Аналитика» BI-контура Pythia: проверяемый ответ из реестра
@@ -38,6 +40,8 @@ export function AnalyticsScreen() {
 
   const sections: Array<{ id: AnalyticsSection; label: string }> = [
     { id: 'dashboard', label: 'Дашборд' },
+    { id: 'metrics', label: 'Метрики' },
+    { id: 'alerts', label: 'Алерты' },
     ...(accessAllowed ? [{ id: 'access' as const, label: 'Доступ' }] : []),
     ...(sqlAllowed ? [{ id: 'sql' as const, label: 'SQL' }] : []),
     ...(auditAllowed ? [{ id: 'audit' as const, label: 'Журнал' }] : []),
@@ -135,6 +139,10 @@ export function AnalyticsScreen() {
                   canEdit={canEdit}
                 />
               )}
+
+              {activeSection === 'metrics' && <MetricCatalogPanel catalog={catalog} />}
+
+              {activeSection === 'alerts' && <AlertsPanel catalog={catalog} />}
 
               {activeSection === 'access' && accessAllowed && <AccessPanel />}
 

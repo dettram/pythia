@@ -323,6 +323,123 @@ select.bi-input {
   font-size: 12.5px;
 }
 
+/* ---------- Каталог метрик и алерты ---------- */
+
+.bi-catalog__search {
+  max-width: 440px;
+  margin-bottom: 12px;
+}
+
+.bi-catalog {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr));
+  gap: 10px;
+}
+
+.bi-metric {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--hair);
+  border-radius: 14px;
+  background: var(--tile);
+  box-shadow: var(--lift);
+}
+
+.bi-metric__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bi-metric__title {
+  margin: 0;
+  color: var(--text-max);
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.bi-metric__desc {
+  margin: 4px 0 0;
+  color: var(--text-soft);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.bi-metric__meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px 12px;
+  margin: 10px 0 0;
+}
+
+.bi-metric__meta dt {
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.bi-metric__meta dd {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 12.5px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.bi-alerts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  gap: 10px;
+}
+
+.bi-alert {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--hair);
+  border-radius: 14px;
+  background: var(--tile);
+  box-shadow: var(--lift);
+}
+
+.bi-alert--risk {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 1px var(--danger) inset;
+}
+
+.bi-alert__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bi-alert__title {
+  margin: 0;
+  color: var(--text-max);
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.bi-alert__target {
+  margin: 4px 0 10px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.bi-alert__controls {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.bi-alert__controls .bi-input {
+  width: 90px;
+}
+
 .bi-control--check {
   flex-direction: row;
   align-items: center;

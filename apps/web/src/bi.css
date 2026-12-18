@@ -349,14 +349,22 @@ select.bi-input {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
 }
 
 .bi-metric__title {
+  flex: 1 1 100%;
   margin: 0;
   color: var(--text-max);
   font-size: 15px;
   font-weight: 650;
+}
+
+.bi-metric__head .badge {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
 }
 
 .bi-metric__desc {

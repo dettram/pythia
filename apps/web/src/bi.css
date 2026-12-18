@@ -617,6 +617,131 @@ select.bi-input {
   font-size: 10px;
 }
 
+/* ---------- Круговая диаграмма ---------- */
+
+.bi-pie {
+  display: grid;
+  grid-template-columns: minmax(108px, 148px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+}
+
+.bi-pie__chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 148px;
+}
+
+.bi-pie__track {
+  fill: none;
+  stroke: var(--well);
+  stroke-width: 18;
+}
+
+.bi-pie__slice {
+  transition: stroke-dasharray 0.3s var(--ease);
+}
+
+.bi-pie__legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bi-pie__row {
+  display: grid;
+  grid-template-columns: 9px minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: baseline;
+  width: 100%;
+  padding: 5px 7px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+
+button.bi-pie__row {
+  cursor: pointer;
+  transition: background-color 0.16s var(--ease);
+}
+
+button.bi-pie__row:hover {
+  background: var(--panel);
+}
+
+.bi-pie__dot {
+  display: block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  align-self: center;
+}
+
+.bi-pie__label {
+  color: var(--text-soft);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.bi-pie__value {
+  color: var(--text-max);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bi-pie__share {
+  min-width: 48px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.bi-pie__slice--0 {
+  stroke: var(--acc);
+  background-color: var(--acc);
+}
+
+.bi-pie__slice--1 {
+  stroke: var(--ok);
+  background-color: var(--ok);
+}
+
+.bi-pie__slice--2 {
+  stroke: var(--warn);
+  background-color: var(--warn);
+}
+
+.bi-pie__slice--3 {
+  stroke: var(--info);
+  background-color: var(--info);
+}
+
+.bi-pie__slice--4 {
+  stroke: var(--danger);
+  background-color: var(--danger);
+}
+
+@media (max-width: 520px) {
+  .bi-pie {
+    grid-template-columns: 1fr;
+  }
+
+  .bi-pie__chart {
+    margin: 0 auto;
+  }
+}
+
 /* ---------- Таблицы ---------- */
 
 .bi-table-wrap {

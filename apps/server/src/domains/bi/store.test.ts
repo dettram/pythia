@@ -508,7 +508,7 @@ describe('BiStore: дашборды', () => {
           widgets: [
             {
               ...SAMPLE_WIDGET,
-              kind: 'pie' as unknown as BiWidgetDefinition['kind'],
+              kind: 'donut' as unknown as BiWidgetDefinition['kind'],
             },
           ],
         }),

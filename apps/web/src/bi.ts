@@ -130,6 +130,7 @@ export const WIDGET_KIND_OPTIONS: readonly { id: BiWidgetKind; label: string }[]
   { id: 'KPI', label: 'Карточка' },
   { id: 'BAR', label: 'Столбцы' },
   { id: 'LINE', label: 'Линия' },
+  { id: 'PIE', label: 'Круговая' },
   { id: 'TABLE', label: 'Таблица' },
 ]
 

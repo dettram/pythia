@@ -173,6 +173,7 @@ describe('BiService B2: локальный владелец, вход и рол�
     expect(dashboards.length).toBe(1)
     expect(dashboards[0]?.id).toBe('default')
     expect(dashboards[0]?.widgets.length).toBeGreaterThan(0)
+    expect(dashboards[0]?.widgets.some((widget) => widget.kind === 'pie')).toBe(true)
   })
 
   it('создаёт первого владельца один раз, затем требует вход', () => {
@@ -507,11 +508,22 @@ describe('BiService B1: дашборды, пульс и drill-down', () => {
           },
           size: 'full',
         }),
+        dashboardWidget({
+          id: 'w-pie',
+          title: 'Выручка по регионам',
+          kind: 'pie',
+          query: {
+            ...dashboardWidget().query,
+            groupBy: 'region',
+            limit: 5,
+          },
+          size: 'half',
+        }),
       ],
     })
     expect(created.title).toBe('Продажи за месяц')
     expect(created.filters).toEqual([{ dimension: 'region', values: ['moscow'] }])
-    expect(created.widgets.map((widget) => widget.kind)).toEqual(['kpi', 'bar'])
+    expect(created.widgets.map((widget) => widget.kind)).toEqual(['kpi', 'bar', 'pie'])
     expect(service.getDashboard(created.id, LOCAL_OWNER)?.title).toBe('Продажи за месяц')
 
     const updated = service.updateDashboard(LOCAL_OWNER, created.id, {

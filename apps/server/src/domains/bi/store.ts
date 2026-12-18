@@ -107,7 +107,7 @@ const AUDIT_MAX_SQL = 4000
 const AUDIT_MAX_DETAIL = 4000
 
 const BI_ROLES: readonly BiRole[] = ['owner', 'analyst', 'viewer']
-const WIDGET_KINDS: readonly BiWidgetKind[] = ['kpi', 'bar', 'line', 'table']
+const WIDGET_KINDS: readonly BiWidgetKind[] = ['kpi', 'bar', 'line', 'pie', 'table']
 const WIDGET_SIZES: readonly BiWidgetSize[] = ['half', 'full']
 
 const SCHEMA_SQL = `
@@ -505,7 +505,7 @@ function normalizeWidgets(value: unknown): BiWidgetDefinition[] {
     if (!isOneOf(WIDGET_KINDS, kind)) {
       throw new BiStoreError(
         'INVALID_INPUT',
-        `Виджет №${index + 1}: тип должен быть одним из: kpi, bar, line, table`,
+        `Виджет №${index + 1}: тип должен быть одним из: kpi, bar, line, pie, table`,
         'widgets',
       )
     }

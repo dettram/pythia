@@ -187,11 +187,123 @@ function AnswerBody({
     )
   }
 
+  if (kind === 'PIE') {
+    const positive = items.filter((item) => item.rawValue > 0)
+    if (positive.length >= 2) {
+      return (
+        <>
+          <PieChart items={positive} title={answer.label} canSlice={canSlice} onDrill={onDrill} />
+          {answer.meta.length > 0 && <p className="bi-widget__meta">{answer.meta}</p>}
+        </>
+      )
+    }
+    return (
+      <>
+        <ItemsTable items={items} sliceLabel={sliceLabel} canSlice={canSlice} onDrill={onDrill} />
+        {answer.meta.length > 0 && <p className="bi-widget__meta">{answer.meta}</p>}
+      </>
+    )
+  }
+
   return (
     <>
       <ItemsTable items={items} sliceLabel={sliceLabel} canSlice={canSlice} onDrill={onDrill} />
       {answer.meta.length > 0 && <p className="bi-widget__meta">{answer.meta}</p>}
     </>
+  )
+}
+
+function PieChart({
+  items,
+  title,
+  canSlice,
+  onDrill,
+}: {
+  items: readonly BiAnswerItem[]
+  title: string
+  canSlice: boolean
+  onDrill: (clickedLabel: string | null) => void
+}) {
+  const total = items.reduce((sum, item) => sum + item.rawValue, 0)
+  if (total <= 0) {
+    return null
+  }
+  const radius = 42
+  const circumference = 2 * Math.PI * radius
+  let offset = 0
+  const segments = items.map((item, index) => {
+    const length = (item.rawValue / total) * circumference
+    const segment = {
+      item,
+      index,
+      length,
+      offset,
+      share: (item.rawValue / total) * 100,
+    }
+    offset += length
+    return segment
+  })
+  const shareText = (share: number): string => `${share.toFixed(1).replace('.', ',')} %`
+  const label = `Круговая диаграмма «${title}»: ${segments
+    .map((segment) => `${segment.item.label} — ${segment.item.value} (${shareText(segment.share)})`)
+    .join(', ')}`
+  return (
+    <div className="bi-pie">
+      <svg
+        className="bi-pie__chart"
+        viewBox="0 0 110 110"
+        role="img"
+        aria-label={label}
+        preserveAspectRatio="xMidYMid meet"
+      >
+        <circle className="bi-pie__track" cx="55" cy="55" r={radius} />
+        {segments.map((segment) => (
+          <circle
+            key={`${segment.item.label}-${segment.index}`}
+            className={`bi-pie__slice bi-pie__slice--${segment.index % 5}`}
+            cx="55"
+            cy="55"
+            r={radius}
+            fill="none"
+            strokeWidth="18"
+            strokeDasharray={`${segment.length} ${circumference}`}
+            strokeDashoffset={-segment.offset}
+            transform="rotate(-90 55 55)"
+          />
+        ))}
+      </svg>
+      <ul className="bi-pie__legend">
+        {segments.map((segment) => {
+          const inner = (
+            <>
+              <span
+                className={`bi-pie__dot bi-pie__slice--${segment.index % 5}`}
+                aria-hidden="true"
+              />
+              <span className="bi-pie__label">{segment.item.label}</span>
+              <span className="bi-pie__value">{segment.item.value}</span>
+              <span className="bi-pie__share">{shareText(segment.share)}</span>
+            </>
+          )
+          return (
+            <li key={`${segment.item.label}-${segment.index}`}>
+              {canSlice ? (
+                <button
+                  type="button"
+                  className="bi-pie__row"
+                  onClick={() => onDrill(segment.item.label)}
+                  aria-label={`${segment.item.label}: ${segment.item.value} (${shareText(segment.share)}). Показать строки`}
+                >
+                  {inner}
+                </button>
+              ) : (
+                <div className="bi-pie__row">{inner}</div>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </div>
   )
 }
 

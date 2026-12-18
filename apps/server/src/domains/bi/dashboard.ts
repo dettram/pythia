@@ -34,7 +34,7 @@ export interface BiDashboardInput {
   widgets: BiWidgetDefinition[]
 }
 
-const KINDS: readonly BiWidgetKind[] = ['kpi', 'bar', 'line', 'table']
+const KINDS: readonly BiWidgetKind[] = ['kpi', 'bar', 'line', 'pie', 'table']
 const SIZES: readonly BiWidgetSize[] = ['half', 'full']
 const MAX_WIDGETS = 12
 
@@ -225,6 +225,33 @@ export function defaultDashboardInput(definition: BiDefinition): BiDashboardInpu
           period: first.defaultPeriod,
           filters: [],
           groupBy: dimId,
+          limit: 5,
+          action: 'value',
+          order: 'desc',
+        },
+        size: 'half',
+      })
+    }
+    // Круговая диаграмма: доля первого показателя по компактному измерению
+    // (2–5 значений, кроме уже занятого столбцами) — наглядная структура.
+    const pieDim = definition.dimensions.find(
+      (item) =>
+        item.source === first.source &&
+        first.dimensions.includes(item.id) &&
+        item.id !== dimId &&
+        item.values.length >= 2 &&
+        item.values.length <= 5,
+    )
+    if (pieDim != null) {
+      widgets.push({
+        id: randomUUID(),
+        title: `${first.label}: структура по измерению «${pieDim.label}»`,
+        kind: 'pie',
+        query: {
+          metric: first.id,
+          period: first.defaultPeriod,
+          filters: [],
+          groupBy: pieDim.id,
           limit: 5,
           action: 'value',
           order: 'desc',

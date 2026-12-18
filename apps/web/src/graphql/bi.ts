@@ -16,7 +16,7 @@ export type BiRankOrder = 'DESC' | 'ASC'
 export type BiAnswerStatus = 'ANSWER' | 'UNKNOWN'
 export type BiOutcome = 'ANSWER' | 'REFUSE'
 export type BiRole = 'OWNER' | 'ANALYST' | 'VIEWER'
-export type BiWidgetKind = 'KPI' | 'BAR' | 'LINE' | 'TABLE'
+export type BiWidgetKind = 'KPI' | 'BAR' | 'LINE' | 'PIE' | 'TABLE'
 export type BiWidgetSize = 'HALF' | 'FULL'
 
 // ---------- Период и фильтры ----------

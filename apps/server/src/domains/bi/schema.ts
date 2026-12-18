@@ -279,6 +279,7 @@ export const biTypeDefs = gql`
     KPI
     BAR
     LINE
+    PIE
     TABLE
   }
 

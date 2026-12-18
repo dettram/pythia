@@ -277,7 +277,7 @@ export interface BiAuditRecord {
   detail: string | null
 }
 
-export type BiWidgetKind = 'kpi' | 'bar' | 'line' | 'table'
+export type BiWidgetKind = 'kpi' | 'bar' | 'line' | 'pie' | 'table'
 export type BiWidgetSize = 'half' | 'full'
 
 export interface BiWidgetDefinition {

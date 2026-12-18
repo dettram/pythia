@@ -565,6 +565,17 @@ export interface BiAlertStatus {
   triggered: boolean
 }
 
+export interface BiAlertDigest {
+  text: string
+  triggeredCount: number
+  checkedAt: string
+  items: BiAlertStatus[]
+}
+
+export interface BiAlertDigestData {
+  biAlertDigest: BiAlertDigest
+}
+
 export interface BiAlertRulesData {
   biAlertRules: BiAlertRule[]
 }
@@ -627,6 +638,27 @@ export const BI_ALERT_STATUSES_QUERY: TypedDocumentNode<BiAlertStatusesData> = g
       label
       progressPct
       triggered
+    }
+  }
+`
+
+export const BI_ALERT_DIGEST_QUERY: TypedDocumentNode<BiAlertDigestData> = gql`
+  query BiAlertDigest {
+    biAlertDigest {
+      text
+      triggeredCount
+      checkedAt
+      items {
+        rule {
+          id
+          metric
+          thresholdPct
+          enabled
+        }
+        label
+        progressPct
+        triggered
+      }
     }
   }
 `

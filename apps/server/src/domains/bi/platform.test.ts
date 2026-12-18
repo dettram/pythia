@@ -150,6 +150,7 @@ describe('платформа BI: схема и безопасность B0–B2'
     const fields = Object.keys(query?.getFields() ?? {})
     // `_service` — служебное поле Federation, не публичный контракт.
     expect(fields.filter((field) => field !== '_service').sort()).toEqual([
+      'biAlertDigest',
       'biAlertRules',
       'biAlertStatuses',
       'biAsk',

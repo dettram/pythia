@@ -33,6 +33,7 @@ import type {
   BiAlertRule,
   BiAlertRuleInput,
   BiAlertStatus,
+  BiAlertDigest,
   BiAnswer,
   BiAsking,
   BiAuditRecord,
@@ -1196,6 +1197,29 @@ export class BiService {
         triggered: progress != null && card?.status === 'answer' && progress < rule.thresholdPct,
       }
     })
+  }
+
+  alertDigest(actor: BiActor = LOCAL_OWNER): BiAlertDigest {
+    const items = this.alertStatuses(actor).filter((status) => status.triggered)
+    const checkedAt = new Date().toISOString()
+    const lines = [`Дайджест алертов BI — ${checkedAt}`]
+    if (items.length === 0) {
+      lines.push('Сработавших алертов нет.')
+    } else {
+      for (const item of items) {
+        const progress =
+          item.progressPct == null ? 'нет данных' : `${Math.round(item.progressPct)} %`
+        lines.push(
+          `- ${item.label}: ${progress}, порог ${item.rule.thresholdPct} %, цель ${item.rule.metric}`,
+        )
+      }
+    }
+    return {
+      text: lines.join('\n'),
+      triggeredCount: items.length,
+      checkedAt,
+      items,
+    }
   }
 
   close(): void {

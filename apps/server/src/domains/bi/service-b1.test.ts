@@ -561,6 +561,9 @@ describe('BiService B1: дашборды, пульс и drill-down', () => {
     expect(created.metric).toBe('sales.revenue')
     expect(service.listAlertRules(actor).map((rule) => rule.id)).toContain(created.id)
     expect(service.alertStatuses(actor)[0]?.triggered).toBe(true)
+    const digest = service.alertDigest(actor)
+    expect(digest.triggeredCount).toBe(1)
+    expect(digest.text).toContain('Выручка')
 
     const updated = service.updateAlertRule(actor, created.id, { thresholdPct: 50 })
     expect(updated.thresholdPct).toBe(50)

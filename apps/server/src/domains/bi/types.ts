@@ -333,6 +333,13 @@ export interface BiAlertStatus {
   triggered: boolean
 }
 
+export interface BiAlertDigest {
+  text: string
+  triggeredCount: number
+  checkedAt: string
+  items: BiAlertStatus[]
+}
+
 export interface BiDrillColumn {
   id: string
   label: string

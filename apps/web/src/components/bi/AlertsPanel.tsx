@@ -1,7 +1,8 @@
-import { useMutation, useQuery } from '@apollo/client/react'
-import { useMemo } from 'react'
+import { useLazyQuery, useMutation, useQuery } from '@apollo/client/react'
+import { useMemo, useState } from 'react'
 import { goalTargetLabel } from '../../bi'
 import {
+  BI_ALERT_DIGEST_QUERY,
   BI_ALERT_RULES_QUERY,
   BI_ALERT_STATUSES_QUERY,
   BI_CREATE_ALERT_RULE_MUTATION,
@@ -20,6 +21,8 @@ export function AlertsPanel({ catalog }: { catalog: BiCatalog | null }) {
   const [createRule, { loading: creating }] = useMutation(BI_CREATE_ALERT_RULE_MUTATION)
   const [updateRule, { loading: updating }] = useMutation(BI_UPDATE_ALERT_RULE_MUTATION)
   const [deleteRule, { loading: deleting }] = useMutation(BI_DELETE_ALERT_RULE_MUTATION)
+  const [loadDigest, { loading: digestLoading }] = useLazyQuery(BI_ALERT_DIGEST_QUERY)
+  const [digest, setDigest] = useState<string | null>(null)
   const goalMetrics = useMemo(
     () => (catalog?.metrics ?? []).filter((metric) => metric.goal != null),
     [catalog],
@@ -74,8 +77,27 @@ export function AlertsPanel({ catalog }: { catalog: BiCatalog | null }) {
         <h3 className="panel__title" id="bi-alerts-title">
           Алерты по целям
         </h3>
-        <span className="panel__hint">порог прогресса к цели, %</span>
+        <div className="bi-actions">
+          <span className="panel__hint">порог прогресса к цели, %</span>
+          <button
+            type="button"
+            className="btn btn--ghost bi-btn-sm"
+            onClick={() => {
+              void loadDigest().then((result) => {
+                const text = result.data?.biAlertDigest.text ?? ''
+                setDigest(text)
+                if (typeof navigator !== 'undefined' && navigator.clipboard != null) {
+                  void navigator.clipboard.writeText(text)
+                }
+              })
+            }}
+            disabled={digestLoading}
+          >
+            {digestLoading ? 'Готовлю…' : 'Скопировать дайджест'}
+          </button>
+        </div>
       </div>
+      {digest != null && <pre className="bi-alert-digest">{digest}</pre>}
       <p className="bi-note">
         Правила хранятся в метабазе BI. Срабатывание видно на экране; внешние уведомления —
         следующий этап.

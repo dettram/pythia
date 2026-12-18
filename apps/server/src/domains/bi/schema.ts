@@ -34,6 +34,8 @@ export const biTypeDefs = gql`
     biAlertRules: [BiAlertRule!]!
     "Состояние включённых алертов: прогресс к цели и признак срабатывания."
     biAlertStatuses: [BiAlertStatus!]!
+    "Дайджест сработавших алертов: текст для отправки и список срабатываний."
+    biAlertDigest: BiAlertDigest!
   }
 
   type Mutation {
@@ -418,6 +420,14 @@ export const biTypeDefs = gql`
     label: String!
     progressPct: Float
     triggered: Boolean!
+  }
+
+  "Дайджест сработавших алертов."
+  type BiAlertDigest {
+    text: String!
+    triggeredCount: Int!
+    checkedAt: String!
+    items: [BiAlertStatus!]!
   }
 
   "Колонка детальной выгрузки."

@@ -441,7 +441,9 @@ describe('каталог показателей оракула', () => {
       expect(answer.unit).toBeUndefined()
       expect(answer.detail).toContain('по прогнозу')
     } else {
-      expect(answer.reason).toContain('спросите про завтра')
+      // Ночь после полуночи UTC: факта за сегодня ещё нет — движок честно
+      // просит спросить про завтра либо называет границу данных.
+      expect(answer.reason).toMatch(/спросите про завтра|за этот период данных нет/)
     }
   })
 

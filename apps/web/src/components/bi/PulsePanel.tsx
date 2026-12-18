@@ -9,7 +9,7 @@ import {
 } from '../../bi'
 import { OracleLoader } from '../OracleLoader'
 import { describeError } from '../../errors'
-import { formatFraction } from '../../format'
+import { formatCount, formatFraction } from '../../format'
 import { BI_PULSE_QUERY, type BiPeriodInput, type BiPulseCard } from '../../graphql/bi'
 
 /** Ключевые карточки пульса: остальные показатели сворачиваются в блок «Ещё». */
@@ -163,7 +163,9 @@ export function PulsePanel({ period }: { period: BiPeriodInput | null }) {
       {extra.length > 0 && (
         <details className="bi-pulse-more">
           <summary className="bi-pulse-more__summary">
-            <span className="bi-pulse-more__title">Ещё {extra.length} показателей</span>
+            <span className="bi-pulse-more__title">
+              Ещё {formatCount(extra.length, ['показатель', 'показателя', 'показателей'])}
+            </span>
             <span className="bi-pulse-more__hint">остальные показатели реестра</span>
           </summary>
           <div className="bi-pulse bi-pulse--more">{extra.map(renderCard)}</div>

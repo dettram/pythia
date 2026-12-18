@@ -74,6 +74,7 @@ export function DashboardSection({
   const [saveError, setSaveError] = useState<string | null>(null)
   const [busy, setBusy] = useState<'save' | 'delete' | null>(null)
   const [periodOption, setPeriodOption] = useState<PeriodOption>('default')
+  const [compare, setCompare] = useState(false)
   const [filterDimId, setFilterDimId] = useState('')
   const [filterValue, setFilterValue] = useState('')
   const [metricId, setMetricId] = useState('')
@@ -449,6 +450,14 @@ export function DashboardSection({
             ))}
           </select>
         </label>
+        <label className="bi-control bi-control--check">
+          <input
+            type="checkbox"
+            checked={compare}
+            onChange={(event) => setCompare(event.target.checked)}
+          />
+          <span>Сравнить с прошлым периодом</span>
+        </label>
       </div>
 
       {catalogLoading && catalog == null && <OracleLoader text="Загружаю каталог…" />}
@@ -562,6 +571,7 @@ export function DashboardSection({
                   periodOverride={periodOverride}
                   globalFilters={draft.filters}
                   canEdit={canEdit}
+                  compare={compare}
                   onRemove={() => removeWidget(widget.id)}
                   onDrill={(clickedLabel) => openDrill(widget, clickedLabel)}
                 />

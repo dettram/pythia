@@ -18,6 +18,7 @@ export interface WidgetCardProps {
   periodOverride: BiPeriodInput | null
   globalFilters: readonly BiFilterInput[]
   canEdit: boolean
+  compare: boolean
   onRemove: () => void
   onDrill: (clickedLabel: string | null) => void
 }
@@ -35,6 +36,7 @@ export function WidgetCard({
   periodOverride,
   globalFilters,
   canEdit,
+  compare,
   onRemove,
   onDrill,
 }: WidgetCardProps) {
@@ -56,6 +58,26 @@ export function WidgetCard({
   const canSlice = widget.query.groupBy != null
   const sliceLabel = dimensionLabel(catalog, widget.query.groupBy)
   const freshness = answer?.provenance.freshness?.split(/[;,,]/)[0]?.trim() ?? ''
+  const compareInput = useMemo(
+    () =>
+      compare && widget.kind === 'KPI' && widget.query.action !== 'CHANGE'
+        ? { ...input, groupBy: null, limit: 1, action: 'CHANGE' as const }
+        : null,
+    [compare, input, widget.kind, widget.query.action],
+  )
+  const compareQuery = useQuery(BI_QUERY_QUERY, {
+    variables: { input: compareInput ?? input },
+    skip: compareInput == null,
+  })
+  const compareAnswer = compareQuery.data?.biQuery ?? null
+  const compareText =
+    compareInput == null
+      ? null
+      : compareQuery.loading
+        ? 'к прошлому периоду: считаю…'
+        : compareAnswer?.status === 'ANSWER'
+          ? `к прошлому периоду: ${compareAnswer.value ?? '—'}`
+          : 'к прошлому периоду: нет сравнения'
 
   return (
     <article
@@ -114,6 +136,7 @@ export function WidgetCard({
             kind={widget.kind}
             sliceLabel={sliceLabel}
             canSlice={canSlice}
+            compareText={compareText}
             onDrill={onDrill}
           />
         )}
@@ -127,12 +150,14 @@ function AnswerBody({
   kind,
   sliceLabel,
   canSlice,
+  compareText,
   onDrill,
 }: {
   answer: BiAnswer
   kind: BiWidget['kind']
   sliceLabel: string
   canSlice: boolean
+  compareText: string | null
   onDrill: (clickedLabel: string | null) => void
 }) {
   if (answer.status === 'UNKNOWN') {
@@ -153,6 +178,7 @@ function AnswerBody({
           {answer.unit != null && <span className="bi-kpi__unit"> {answer.unit}</span>}
         </p>
         {answer.detail.length > 0 && <p className="bi-kpi__detail">{answer.detail}</p>}
+        {compareText != null && <p className="bi-kpi__compare">{compareText}</p>}
       </div>
     )
   }

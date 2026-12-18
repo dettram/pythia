@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@apollo/client/react'
+import { useApolloClient, useMutation, useQuery } from '@apollo/client/react'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   ACTION_OPTIONS,
@@ -16,6 +16,7 @@ import {
   findMetric,
   isDraftDirty,
   makeWidget,
+  mergeQuery,
   metricOptionLabel,
   periodForOption,
   removeFilter,
@@ -24,10 +25,12 @@ import {
   type PeriodOption,
 } from '../../bi'
 import { describeError } from '../../errors'
+import { csvBlob, exportFileName, saveBlob } from '../../export'
 import {
   BI_CREATE_DASHBOARD_MUTATION,
   BI_DASHBOARDS_QUERY,
   BI_DELETE_DASHBOARD_MUTATION,
+  BI_QUERY_QUERY,
   BI_UPDATE_DASHBOARD_MUTATION,
   type BiAction,
   type BiCatalog,
@@ -65,6 +68,7 @@ export function DashboardSection({
   canEdit,
 }: DashboardSectionProps) {
   const dashboardsQuery = useQuery(BI_DASHBOARDS_QUERY)
+  const client = useApolloClient()
   const [createDashboard] = useMutation(BI_CREATE_DASHBOARD_MUTATION)
   const [updateDashboard] = useMutation(BI_UPDATE_DASHBOARD_MUTATION)
   const [deleteDashboard] = useMutation(BI_DELETE_DASHBOARD_MUTATION)
@@ -75,6 +79,7 @@ export function DashboardSection({
   const [busy, setBusy] = useState<'save' | 'delete' | null>(null)
   const [periodOption, setPeriodOption] = useState<PeriodOption>('default')
   const [compare, setCompare] = useState(false)
+  const [exporting, setExporting] = useState(false)
   const [filterDimId, setFilterDimId] = useState('')
   const [filterValue, setFilterValue] = useState('')
   const [metricId, setMetricId] = useState('')
@@ -188,6 +193,45 @@ export function DashboardSection({
       setSaveError(biErrorMessage(err, 'Не удалось удалить дашборд. Попробуйте ещё раз.'))
     } finally {
       setBusy(null)
+    }
+  }
+
+  const exportCsv = async () => {
+    if (draft == null || catalog == null) {
+      return
+    }
+    setExporting(true)
+    try {
+      const rows: string[][] = []
+      for (const widget of draft.widgets) {
+        const metric = findMetric(catalog, widget.query.metric)
+        const input = mergeQuery(widget.query, {
+          period: periodOverride,
+          globalFilters: draft.filters,
+          metric,
+        })
+        const { data } = await client.query({ query: BI_QUERY_QUERY, variables: { input } })
+        const answer = data?.biQuery
+        if (answer == null || answer.status === 'UNKNOWN') {
+          rows.push([widget.title, '', '', '', answer?.reason ?? 'нет данных'])
+          continue
+        }
+        if (widget.kind === 'KPI') {
+          rows.push([widget.title, '', answer.value ?? '', answer.unit ?? '', answer.detail])
+          continue
+        }
+        for (const item of answer.items) {
+          rows.push([widget.title, item.label, item.value, '', ''])
+        }
+      }
+      saveBlob(
+        csvBlob(['Виджет', 'Разрез', 'Значение', 'Единица', 'Комментарий'], rows),
+        exportFileName('bi-dashboard', 'csv'),
+      )
+    } catch (err) {
+      setSaveError(biErrorMessage(err, 'Не удалось выгрузить дашборд.'))
+    } finally {
+      setExporting(false)
     }
   }
 
@@ -458,6 +502,14 @@ export function DashboardSection({
           />
           <span>Сравнить с прошлым периодом</span>
         </label>
+        <button
+          type="button"
+          className="btn btn--ghost"
+          onClick={() => void exportCsv()}
+          disabled={exporting || draft == null || draft.widgets.length === 0}
+        >
+          {exporting ? 'Готовлю…' : 'Экспорт CSV'}
+        </button>
       </div>
 
       {catalogLoading && catalog == null && <OracleLoader text="Загружаю каталог…" />}

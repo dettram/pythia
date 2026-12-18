@@ -451,8 +451,6 @@ export function DashboardSection({
         </label>
       </div>
 
-      <PulsePanel period={periodOverride} />
-
       {catalogLoading && catalog == null && <OracleLoader text="Загружаю каталог…" />}
       {catalogFailure != null && (
         <div className="bi-errorbox">
@@ -468,6 +466,12 @@ export function DashboardSection({
       {draft != null && (
         <>
           <div className="bi-filters">
+            <div className="bi-filters__head">
+              <span className="panel__hint">Фильтры дашборда</span>
+              <span className="bi-hint">
+                применяются к виджетам; пульс показывает общую картину за период
+              </span>
+            </div>
             <div className="bi-filterchips">
               {draft.filters.length === 0 ? (
                 <span className="bi-hint">Фильтров нет — данные по всем значениям измерений.</span>
@@ -539,6 +543,8 @@ export function DashboardSection({
               </form>
             )}
           </div>
+
+          <PulsePanel period={periodOverride} />
 
           {draft.widgets.length === 0 ? (
             <p className="panel__note bi-empty-note">

@@ -55,6 +55,7 @@ export function WidgetCard({
   const failure = error != null ? describeError(error) : null
   const canSlice = widget.query.groupBy != null
   const sliceLabel = dimensionLabel(catalog, widget.query.groupBy)
+  const freshness = answer?.provenance.freshness?.split(/[;,,]/)[0]?.trim() ?? ''
 
   return (
     <article
@@ -68,6 +69,7 @@ export function WidgetCard({
           </h3>
           <p className="bi-widget__meta">
             {widgetKindLabel(widget.kind)}
+            {answer != null && freshness.length > 0 ? ` · данные: ${freshness}` : ''}
             {answer != null && answer.provenance.owner.length > 0
               ? ` · владелец: ${answer.provenance.owner}`
               : ''}
@@ -151,7 +153,6 @@ function AnswerBody({
           {answer.unit != null && <span className="bi-kpi__unit"> {answer.unit}</span>}
         </p>
         {answer.detail.length > 0 && <p className="bi-kpi__detail">{answer.detail}</p>}
-        {answer.meta.length > 0 && <p className="bi-widget__meta">{answer.meta}</p>}
       </div>
     )
   }
@@ -160,7 +161,6 @@ function AnswerBody({
     return (
       <>
         <p className="bi-widget__unknown">Данных за выбранный период и фильтры нет.</p>
-        {answer.meta.length > 0 && <p className="bi-widget__meta">{answer.meta}</p>}
       </>
     )
   }
@@ -169,7 +169,6 @@ function AnswerBody({
     return (
       <>
         <BarList items={items} canSlice={canSlice} onDrill={onDrill} />
-        {answer.meta.length > 0 && <p className="bi-widget__meta">{answer.meta}</p>}
       </>
     )
   }
@@ -182,7 +181,6 @@ function AnswerBody({
         ) : (
           <ItemsTable items={items} sliceLabel={sliceLabel} canSlice={canSlice} onDrill={onDrill} />
         )}
-        {answer.meta.length > 0 && <p className="bi-widget__meta">{answer.meta}</p>}
       </>
     )
   }
@@ -193,14 +191,12 @@ function AnswerBody({
       return (
         <>
           <PieChart items={positive} title={answer.label} canSlice={canSlice} onDrill={onDrill} />
-          {answer.meta.length > 0 && <p className="bi-widget__meta">{answer.meta}</p>}
         </>
       )
     }
     return (
       <>
         <ItemsTable items={items} sliceLabel={sliceLabel} canSlice={canSlice} onDrill={onDrill} />
-        {answer.meta.length > 0 && <p className="bi-widget__meta">{answer.meta}</p>}
       </>
     )
   }
@@ -208,7 +204,6 @@ function AnswerBody({
   return (
     <>
       <ItemsTable items={items} sliceLabel={sliceLabel} canSlice={canSlice} onDrill={onDrill} />
-      {answer.meta.length > 0 && <p className="bi-widget__meta">{answer.meta}</p>}
     </>
   )
 }

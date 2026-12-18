@@ -206,6 +206,74 @@ select.bi-input {
   margin-bottom: 16px;
 }
 
+.bi-pulse--more {
+  margin-top: 10px;
+  margin-bottom: 0;
+}
+
+.bi-pulse-more {
+  margin-top: 10px;
+  padding-top: 2px;
+  border-top: 1px dashed var(--hair-2);
+}
+
+.bi-pulse-more__summary {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 8px 2px;
+  color: var(--text);
+  cursor: pointer;
+  list-style-position: inside;
+  border-radius: 8px;
+}
+
+.bi-pulse-more__summary:hover {
+  color: var(--text-max);
+}
+
+.bi-pulse-more__title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.bi-pulse-more__hint {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.bi-insight {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+  background: var(--tile);
+}
+
+.bi-insight__label {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.bi-insight__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-soft);
+  font-size: 12.5px;
+}
+
 .bi-pulse__card {
   display: flex;
   flex-direction: column;
@@ -340,6 +408,17 @@ select.bi-input {
   display: grid;
   gap: 10px;
   margin-bottom: 14px;
+}
+
+.bi-filters__head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.bi-filters__head .panel__hint {
+  font-weight: 600;
 }
 
 .bi-filterchips {

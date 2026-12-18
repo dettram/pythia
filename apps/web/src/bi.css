@@ -167,6 +167,88 @@ select.bi-input {
   margin-left: auto;
 }
 
+.bi-dash-view {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: -2px 0 12px;
+}
+
+.bi-dash-view__title {
+  margin: 0;
+  color: var(--text-max);
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.bi-dash-view__meta {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.bi-dash-edit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+  margin-bottom: 12px;
+}
+
+.bi-dash-edit .bi-actions {
+  align-items: end;
+}
+
+.bi-filterbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  margin-bottom: 12px;
+}
+
+.bi-filterbar__label {
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.bi-filterform--inline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bi-filterform--inline .bi-input {
+  width: auto;
+  min-width: 130px;
+  height: 34px;
+}
+
+.bi-kpi__goal {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 720px) {
+  .bi-dash-edit {
+    grid-template-columns: 1fr;
+  }
+
+  .bi-dashbar .bi-control {
+    flex: 1 1 100%;
+  }
+
+  .bi-filterform--inline .bi-input {
+    flex: 1 1 140px;
+  }
+}
+
 .bi-dirty {
   color: var(--warn);
   font-size: 12.5px;
@@ -821,6 +903,7 @@ select.bi-input {
 .bi-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
   gap: 12px;
   margin-bottom: 16px;
 }

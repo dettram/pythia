@@ -1,6 +1,6 @@
 import { useQuery } from '@apollo/client/react'
 import { useId, useMemo } from 'react'
-import { dimensionLabel, mergeQuery, widgetKindLabel, type MergeQueryOptions } from '../../bi'
+import { dimensionLabel, goalTargetLabel, mergeQuery, type MergeQueryOptions } from '../../bi'
 import { describeError } from '../../errors'
 import { BI_QUERY_QUERY, type BiAnswer, type BiAnswerItem } from '../../graphql/bi'
 import type {
@@ -19,6 +19,7 @@ export interface WidgetCardProps {
   globalFilters: readonly BiFilterInput[]
   canEdit: boolean
   compare: boolean
+  editing: boolean
   onRemove: () => void
   onDrill: (clickedLabel: string | null) => void
 }
@@ -37,6 +38,7 @@ export function WidgetCard({
   globalFilters,
   canEdit,
   compare,
+  editing,
   onRemove,
   onDrill,
 }: WidgetCardProps) {
@@ -57,7 +59,6 @@ export function WidgetCard({
   const failure = error != null ? describeError(error) : null
   const canSlice = widget.query.groupBy != null
   const sliceLabel = dimensionLabel(catalog, widget.query.groupBy)
-  const freshness = answer?.provenance.freshness?.split(/[;,,]/)[0]?.trim() ?? ''
   const compareInput = useMemo(
     () =>
       compare && widget.kind === 'KPI' && widget.query.action !== 'CHANGE'
@@ -74,10 +75,23 @@ export function WidgetCard({
     compareInput == null
       ? null
       : compareQuery.loading
-        ? 'к прошлому периоду: считаю…'
+        ? 'к прошлому: …'
         : compareAnswer?.status === 'ANSWER'
-          ? `к прошлому периоду: ${compareAnswer.value ?? '—'}`
-          : 'к прошлому периоду: нет сравнения'
+          ? `к прошлому: ${compareAnswer.value ?? '—'}`
+          : 'к прошлому: нет сравнения'
+  const goal = metric?.goal ?? null
+  const goalProgress =
+    goal != null && goal.target > 0 && answer?.rawValue != null
+      ? goal.direction === 'up'
+        ? (answer.rawValue / goal.target) * 100
+        : answer.rawValue <= 0
+          ? 100
+          : (goal.target / answer.rawValue) * 100
+      : null
+  const goalLine =
+    goal != null && goalProgress != null
+      ? `${goalTargetLabel(goal.target, goal.direction, metric?.unit ?? null)} · ${Math.round(goalProgress)} %`
+      : null
 
   return (
     <article
@@ -89,13 +103,6 @@ export function WidgetCard({
           <h3 className="bi-widget__title" id={headingId}>
             {widget.title}
           </h3>
-          <p className="bi-widget__meta">
-            {widgetKindLabel(widget.kind)}
-            {answer != null && freshness.length > 0 ? ` · данные: ${freshness}` : ''}
-            {answer != null && answer.provenance.owner.length > 0
-              ? ` · владелец: ${answer.provenance.owner}`
-              : ''}
-          </p>
         </div>
         <div className="bi-widget__actions">
           <button
@@ -106,7 +113,7 @@ export function WidgetCard({
           >
             Строки
           </button>
-          {canEdit && (
+          {canEdit && editing && (
             <button
               type="button"
               className="btn btn--ghost bi-btn-sm"
@@ -137,6 +144,7 @@ export function WidgetCard({
             sliceLabel={sliceLabel}
             canSlice={canSlice}
             compareText={compareText}
+            goalLine={goalLine}
             onDrill={onDrill}
           />
         )}
@@ -151,6 +159,7 @@ function AnswerBody({
   sliceLabel,
   canSlice,
   compareText,
+  goalLine,
   onDrill,
 }: {
   answer: BiAnswer
@@ -158,6 +167,7 @@ function AnswerBody({
   sliceLabel: string
   canSlice: boolean
   compareText: string | null
+  goalLine: string | null
   onDrill: (clickedLabel: string | null) => void
 }) {
   if (answer.status === 'UNKNOWN') {
@@ -173,11 +183,11 @@ function AnswerBody({
   if (kind === 'KPI') {
     return (
       <div className="bi-kpi">
-        <p className="bi-kpi__value">
+        <p className="bi-kpi__value" title={answer.detail}>
           {answer.value ?? '—'}
           {answer.unit != null && <span className="bi-kpi__unit"> {answer.unit}</span>}
         </p>
-        {answer.detail.length > 0 && <p className="bi-kpi__detail">{answer.detail}</p>}
+        {goalLine != null && <p className="bi-kpi__goal">{goalLine}</p>}
         {compareText != null && <p className="bi-kpi__compare">{compareText}</p>}
       </div>
     )

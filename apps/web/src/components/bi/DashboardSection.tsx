@@ -77,6 +77,18 @@ function writeFavoriteDashboards(ids: readonly string[]): void {
   }
 }
 
+function widgetCountLabel(count: number): string {
+  const mod10 = count % 10
+  const mod100 = count % 100
+  const word =
+    mod10 === 1 && mod100 !== 11
+      ? 'виджет'
+      : mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)
+        ? 'виджета'
+        : 'виджетов'
+  return `${count} ${word}`
+}
+
 /**
  * Раздел «Дашборд»: список дашбордов и черновик, пульс показателей,
  * глобальные период и фильтры, сетка виджетов и конструктор «Добавить
@@ -105,6 +117,7 @@ export function DashboardSection({
   const [exporting, setExporting] = useState(false)
   const [librarySearch, setLibrarySearch] = useState('')
   const [favorites, setFavorites] = useState<string[]>(readFavoriteDashboards)
+  const [editing, setEditing] = useState(false)
   const favoriteSet = useMemo(() => new Set(favorites), [favorites])
   const libraryDashboards = useMemo(() => {
     const query = librarySearch.trim().toLowerCase()
@@ -167,6 +180,7 @@ export function DashboardSection({
     }
     setSaveError(null)
     setDraft(emptyDraft())
+    setEditing(true)
   }
 
   const selectDashboard = (id: string) => {
@@ -185,6 +199,7 @@ export function DashboardSection({
     }
     setSaveError(null)
     setDraft(draftFromDashboard(target))
+    setEditing(false)
   }
 
   const saveDraft = async () => {
@@ -213,6 +228,7 @@ export function DashboardSection({
       }
       await dashboardsQuery.refetch().catch(() => undefined)
       setDraft(draftFromDashboard(result))
+      setEditing(false)
     } catch (err) {
       setSaveError(biErrorMessage(err, 'Не удалось сохранить дашборд. Попробуйте ещё раз.'))
     } finally {
@@ -236,11 +252,26 @@ export function DashboardSection({
       const remaining = refetched.data?.biDashboards ?? []
       const next = remaining[0]
       setDraft(next != null ? draftFromDashboard(next) : null)
+      setEditing(false)
     } catch (err) {
       setSaveError(biErrorMessage(err, 'Не удалось удалить дашборд. Попробуйте ещё раз.'))
     } finally {
       setBusy(null)
     }
+  }
+
+  const cancelEdit = () => {
+    if (draft?.id != null) {
+      const target = dashboards.find((entry) => entry.id === draft.id)
+      if (target != null) {
+        setDraft(draftFromDashboard(target))
+      }
+    } else {
+      const first = dashboards[0] ?? null
+      setDraft(first != null ? draftFromDashboard(first) : null)
+    }
+    setEditing(false)
+    setSaveError(null)
   }
 
   const exportCsv = async () => {
@@ -386,10 +417,10 @@ export function DashboardSection({
   return (
     <section className="bi-block" aria-labelledby="bi-dash-title">
       <div className="bi-block__head">
-        <h3 className="panel__title" id="bi-dash-title">
+        <h3 className="vh" id="bi-dash-title">
           Дашборд
         </h3>
-        {dirty && <span className="bi-dirty">Есть несохранённые изменения</span>}
+        {dirty && <span className="bi-dirty">Несохранённые изменения</span>}
       </div>
 
       {dashboardsQuery.loading && dashboardsQuery.data == null && (
@@ -410,9 +441,7 @@ export function DashboardSection({
         </div>
       )}
 
-      {!canEdit && draft != null && (
-        <p className="bi-note">Роль «Наблюдатель»: дашборды доступны только для просмотра.</p>
-      )}
+      {!canEdit && draft != null && <p className="bi-note">Наблюдатель — только просмотр.</p>}
 
       {dashboardsQuery.data != null && draft == null && (
         <>
@@ -420,8 +449,8 @@ export function DashboardSection({
             title="Дашбордов пока нет"
             hint={
               canEdit
-                ? 'Создайте первый дашборд и добавьте виджеты из показателей реестра.'
-                : 'Дашборды ещё не собраны — их создаёт владелец или аналитик.'
+                ? 'Создайте первый дашборд и добавьте показатели.'
+                : 'Дашборды создаёт владелец или аналитик.'
             }
           />
           {canEdit && (
@@ -457,44 +486,102 @@ export function DashboardSection({
               </select>
             </label>
 
-            {canEdit ? (
-              <>
-                <label className="bi-control bi-control--grow">
-                  <span>Название</span>
-                  <input
-                    className="bi-input"
-                    type="text"
-                    value={draft.title}
-                    placeholder="Название дашборда"
-                    onChange={(event) => updateDraft({ title: event.target.value })}
-                  />
-                </label>
-                <label className="bi-control bi-control--grow">
-                  <span>Описание</span>
-                  <input
-                    className="bi-input"
-                    type="text"
-                    value={draft.description}
-                    placeholder="Необязательно"
-                    onChange={(event) => updateDraft({ description: event.target.value })}
-                  />
-                </label>
-              </>
-            ) : (
-              draft.description.trim().length > 0 && (
-                <p className="bi-note bi-note--inline">{draft.description}</p>
-              )
-            )}
+            <label className="bi-control">
+              <span>Период</span>
+              <select
+                className="bi-input"
+                value={periodOption}
+                onChange={(event) => setPeriodOption(event.target.value as PeriodOption)}
+              >
+                {PERIOD_OPTIONS.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-            {canEdit && (
-              <div className="bi-actions bi-dashbar__actions">
+            <label className="bi-control bi-control--check">
+              <input
+                type="checkbox"
+                checked={compare}
+                onChange={(event) => setCompare(event.target.checked)}
+              />
+              <span>Сравнить с прошлым</span>
+            </label>
+
+            <div className="bi-actions bi-dashbar__actions">
+              <button
+                type="button"
+                className="btn btn--ghost"
+                onClick={() => void exportCsv()}
+                disabled={exporting || draft.widgets.length === 0}
+              >
+                {exporting ? 'Готовлю…' : 'Выгрузить CSV'}
+              </button>
+              {canEdit && !editing && (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn--ghost"
+                    onClick={startNew}
+                    disabled={busy != null}
+                  >
+                    Создать
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => setEditing(true)}
+                    disabled={busy != null}
+                  >
+                    Изменить
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+
+          {!editing && (
+            <div className="bi-dash-view">
+              <h4 className="bi-dash-view__title">{draft.title}</h4>
+              <span className="bi-dash-view__meta">
+                {widgetCountLabel(draft.widgets.length)}
+                {saved?.updatedAt ? ` · обновлён ${formatDateTime(saved.updatedAt) ?? ''}` : ''}
+              </span>
+            </div>
+          )}
+
+          {canEdit && editing && (
+            <div className="bi-dash-edit">
+              <label className="bi-control bi-control--grow">
+                <span>Название</span>
+                <input
+                  className="bi-input"
+                  type="text"
+                  value={draft.title}
+                  placeholder="Название дашборда"
+                  onChange={(event) => updateDraft({ title: event.target.value })}
+                />
+              </label>
+              <label className="bi-control bi-control--grow">
+                <span>Описание</span>
+                <input
+                  className="bi-input"
+                  type="text"
+                  value={draft.description}
+                  placeholder="Необязательно"
+                  onChange={(event) => updateDraft({ description: event.target.value })}
+                />
+              </label>
+              <div className="bi-actions">
                 <button
                   type="button"
                   className="btn btn--ghost"
-                  onClick={startNew}
+                  onClick={cancelEdit}
                   disabled={busy != null}
                 >
-                  Новый дашборд
+                  Отмена
                 </button>
                 <button
                   type="button"
@@ -507,7 +594,7 @@ export function DashboardSection({
                 {draft.id != null && (
                   <button
                     type="button"
-                    className="btn btn--ghost"
+                    className="btn btn--ghost bi-btn-danger"
                     onClick={() => void deleteDraft()}
                     disabled={busy != null}
                   >
@@ -515,8 +602,8 @@ export function DashboardSection({
                   </button>
                 )}
               </div>
-            )}
-          </div>
+            </div>
+          )}
 
           {saveError != null && (
             <p className="bi-error" role="alert">
@@ -525,39 +612,6 @@ export function DashboardSection({
           )}
         </>
       )}
-
-      <div className="bi-toolbar">
-        <label className="bi-control">
-          <span>Период</span>
-          <select
-            className="bi-input"
-            value={periodOption}
-            onChange={(event) => setPeriodOption(event.target.value as PeriodOption)}
-          >
-            {PERIOD_OPTIONS.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="bi-control bi-control--check">
-          <input
-            type="checkbox"
-            checked={compare}
-            onChange={(event) => setCompare(event.target.checked)}
-          />
-          <span>Сравнить с прошлым периодом</span>
-        </label>
-        <button
-          type="button"
-          className="btn btn--ghost"
-          onClick={() => void exportCsv()}
-          disabled={exporting || draft == null || draft.widgets.length === 0}
-        >
-          {exporting ? 'Готовлю…' : 'Экспорт CSV'}
-        </button>
-      </div>
 
       {dashboards.length > 0 && (
         <details className="bi-library">
@@ -593,7 +647,7 @@ export function DashboardSection({
                     >
                       <span className="bi-library__name">{dashboard.title}</span>
                       <span className="bi-library__meta">
-                        {dashboard.widgets.length} виджетов
+                        {widgetCountLabel(dashboard.widgets.length)}
                         {dashboard.updatedAt.length > 0
                           ? ` · ${formatDateTime(dashboard.updatedAt) ?? ''}`
                           : ''}
@@ -633,16 +687,13 @@ export function DashboardSection({
 
       {draft != null && (
         <>
-          <div className="bi-filters">
-            <div className="bi-filters__head">
-              <span className="panel__hint">Фильтры дашборда</span>
-              <span className="bi-hint">
-                применяются к виджетам; пульс показывает общую картину за период
-              </span>
-            </div>
+          <div className="bi-filterbar">
+            <span className="bi-filterbar__label" title="Применяются к виджетам">
+              Фильтры
+            </span>
             <div className="bi-filterchips">
               {draft.filters.length === 0 ? (
-                <span className="bi-hint">Фильтров нет — данные по всем значениям измерений.</span>
+                <span className="bi-hint">все данные</span>
               ) : (
                 draft.filters.map((filter) => {
                   const label = filterChipLabel(filter, catalog)
@@ -668,42 +719,38 @@ export function DashboardSection({
             </div>
 
             {canEdit && catalog != null && catalog.dimensions.length > 0 && (
-              <form className="bi-filterform" onSubmit={addFilter}>
-                <label className="bi-control">
-                  <span>Измерение</span>
-                  <select
-                    className="bi-input"
-                    value={activeDimId}
-                    onChange={(event) => {
-                      setFilterDimId(event.target.value)
-                      setFilterValue('')
-                    }}
-                  >
-                    {catalog.dimensions.map((dimension) => (
-                      <option key={dimension.id} value={dimension.id}>
-                        {dimension.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="bi-control">
-                  <span>Значение</span>
-                  <select
-                    className="bi-input"
-                    value={activeValue}
-                    onChange={(event) => setFilterValue(event.target.value)}
-                    disabled={activeDim == null || activeDim.values.length === 0}
-                  >
-                    {(activeDim?.values ?? []).map((entry) => (
-                      <option key={entry.value} value={entry.value}>
-                        {entry.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+              <form className="bi-filterform bi-filterform--inline" onSubmit={addFilter}>
+                <select
+                  className="bi-input"
+                  aria-label="Измерение фильтра"
+                  value={activeDimId}
+                  onChange={(event) => {
+                    setFilterDimId(event.target.value)
+                    setFilterValue('')
+                  }}
+                >
+                  {catalog.dimensions.map((dimension) => (
+                    <option key={dimension.id} value={dimension.id}>
+                      {dimension.label}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  className="bi-input"
+                  aria-label="Значение фильтра"
+                  value={activeValue}
+                  onChange={(event) => setFilterValue(event.target.value)}
+                  disabled={activeDim == null || activeDim.values.length === 0}
+                >
+                  {(activeDim?.values ?? []).map((entry) => (
+                    <option key={entry.value} value={entry.value}>
+                      {entry.label}
+                    </option>
+                  ))}
+                </select>
                 <button
                   type="submit"
-                  className="btn btn--ghost"
+                  className="btn btn--ghost bi-btn-sm"
                   disabled={activeDim == null || activeValue.length === 0}
                 >
                   Добавить
@@ -717,7 +764,7 @@ export function DashboardSection({
           {draft.widgets.length === 0 ? (
             <p className="panel__note bi-empty-note">
               Виджетов пока нет
-              {canEdit ? ' — добавьте первый из показателей реестра ниже.' : '.'}
+              {canEdit ? ' — нажмите «Изменить» и добавьте показатель.' : '.'}
             </p>
           ) : (
             <div className="bi-grid">
@@ -731,6 +778,7 @@ export function DashboardSection({
                   globalFilters={draft.filters}
                   canEdit={canEdit}
                   compare={compare}
+                  editing={editing}
                   onRemove={() => removeWidget(widget.id)}
                   onDrill={(clickedLabel) => openDrill(widget, clickedLabel)}
                 />
@@ -738,7 +786,7 @@ export function DashboardSection({
             </div>
           )}
 
-          {canEdit && catalog != null && catalog.metrics.length > 0 && (
+          {canEdit && editing && catalog != null && catalog.metrics.length > 0 && (
             <form className="bi-builder" onSubmit={addWidget} aria-labelledby="bi-builder-title">
               <h4 className="panel__title" id="bi-builder-title">
                 Добавить виджет
@@ -762,13 +810,13 @@ export function DashboardSection({
                   </select>
                 </label>
                 <label className="bi-control">
-                  <span>Разрез</span>
+                  <span>Группировка</span>
                   <select
                     className="bi-input"
                     value={selectedDimId}
                     onChange={(event) => setDimensionId(event.target.value)}
                   >
-                    <option value="">Без разреза</option>
+                    <option value="">Без группировки</option>
                     {metricDimensions.map((dimension) => (
                       <option key={dimension.id} value={dimension.id}>
                         {dimension.label}
@@ -791,7 +839,7 @@ export function DashboardSection({
                   </select>
                 </label>
                 <label className="bi-control">
-                  <span>Вид</span>
+                  <span>Тип</span>
                   <select
                     className="bi-input"
                     value={kind}
@@ -819,7 +867,7 @@ export function DashboardSection({
                   </select>
                 </label>
                 <button type="submit" className="btn" disabled={activeMetric == null}>
-                  Добавить
+                  Добавить виджет
                 </button>
               </div>
             </form>

@@ -56,10 +56,7 @@ export function AnalyticsScreen() {
         <h2 className="screen__title" id="analytics-title">
           Аналитика
         </h2>
-        <p className="screen__hint">
-          Проверяемый ответ: у каждого числа — показатель из реестра, период, фильтры и SQL.
-          BI-контур Pythia.
-        </p>
+        <p className="screen__hint">Показатели, цели и причины отклонений.</p>
       </header>
 
       {authQuery.loading && auth == null && <OracleLoader text="Проверяю вход…" />}
@@ -108,7 +105,9 @@ export function AnalyticsScreen() {
               </>
             )}
             {canEdit && !auth.adhocSqlEnabled && (
-              <span className="bi-hint">SQL-консоль выключена администратором.</span>
+              <span className="bi-hint" title="SQL-консоль выключена администратором">
+                SQL выключен
+              </span>
             )}
           </div>
 

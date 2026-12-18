@@ -15,32 +15,16 @@ import { BI_PULSE_QUERY, type BiPeriodInput, type BiPulseCard } from '../../grap
 /** Ключевые карточки пульса: остальные показатели сворачиваются в блок «Ещё». */
 const PRIMARY_CARDS = 5
 
-/** Детерминированные сигналы периода: рост, снижение и риск по цели. */
+/** Детерминированные сигналы периода: только риск по цели. */
 function buildSignals(cards: BiPulseCard[]): string[] {
   const known = cards.filter((card) => card.status !== 'UNKNOWN' && card.value != null)
-  const changes = known.filter((card) => card.changePct != null)
-  const up = changes.reduce<BiPulseCard | null>(
-    (best, card) => (best == null || (card.changePct ?? 0) > (best.changePct ?? 0) ? card : best),
-    null,
-  )
-  const down = changes.reduce<BiPulseCard | null>(
-    (best, card) => (best == null || (card.changePct ?? 0) < (best.changePct ?? 0) ? card : best),
-    null,
-  )
   const risk = known.find(
     (card) => card.goal != null && card.goalProgressPct != null && card.goalProgressPct < 100,
   )
-  const signals: string[] = []
-  if (up != null && (up.changePct ?? 0) > 0) {
-    signals.push(`Выросло: ${up.label} ${formatChange(up.changePct ?? 0)}`)
-  }
-  if (down != null && (down.changePct ?? 0) < 0) {
-    signals.push(`Снизилось: ${down.label} ${formatChange(down.changePct ?? 0)}`)
-  }
   if (risk != null && risk.goalProgressPct != null) {
-    signals.push(`Цель: ${risk.label} — ${Math.round(risk.goalProgressPct)} % от цели`)
+    return [`Цель: ${risk.label} — ${Math.round(risk.goalProgressPct)} %`]
   }
-  return signals
+  return []
 }
 
 /**
@@ -134,7 +118,7 @@ export function PulsePanel({ period }: { period: BiPeriodInput | null }) {
     <section className="bi-block" aria-labelledby="bi-pulse-title">
       <div className="bi-block__head">
         <h3 className="panel__title" id="bi-pulse-title">
-          Пульс показателей
+          Ключевые показатели
         </h3>
         {cards.length > 0 && <span className="panel__hint">{headerHint}</span>}
       </div>
@@ -151,8 +135,8 @@ export function PulsePanel({ period }: { period: BiPeriodInput | null }) {
 
       {primary.length > 0 && <div className="bi-pulse">{primary.map(renderCard)}</div>}
       {signals.length > 0 && (
-        <div className="bi-insight" aria-label="Сигналы периода">
-          <span className="bi-insight__label">Сигналы периода</span>
+        <div className="bi-insight" aria-label="Главное за период">
+          <span className="bi-insight__label">Главное за период</span>
           <ul className="bi-insight__list">
             {signals.map((signal) => (
               <li key={signal}>{signal}</li>
@@ -166,7 +150,6 @@ export function PulsePanel({ period }: { period: BiPeriodInput | null }) {
             <span className="bi-pulse-more__title">
               Ещё {formatCount(extra.length, ['показатель', 'показателя', 'показателей'])}
             </span>
-            <span className="bi-pulse-more__hint">остальные показатели реестра</span>
           </summary>
           <div className="bi-pulse bi-pulse--more">{extra.map(renderCard)}</div>
         </details>

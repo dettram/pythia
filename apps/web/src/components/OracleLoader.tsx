@@ -6,7 +6,7 @@ import { ThetaMark } from './Brand'
  */
 export function OracleLoader({ text = 'Оракул думает…' }: { text?: string }) {
   return (
-    <p className="state state--loading oracle-loader">
+    <p className="state state--loading oracle-loader" role="status">
       <ThetaMark className="oracle-loader__mark theta--seeking" />
       {text}
     </p>

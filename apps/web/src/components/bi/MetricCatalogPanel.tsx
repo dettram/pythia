@@ -1,11 +1,96 @@
 import { useMemo, useState } from 'react'
-import { goalTargetLabel } from '../../bi'
-import type { BiCatalog } from '../../graphql/bi'
+import {
+  changeArrow,
+  changeDirectionWord,
+  changeTone,
+  clampProgress,
+  formatChange,
+  goalTargetLabel,
+} from '../../bi'
+import { describeError } from '../../errors'
+import { formatCount, formatFraction } from '../../format'
+import type { BiCatalog, BiMetricInfo, BiPulseCard } from '../../graphql/bi'
 import { OracleEmpty } from '../OracleEmpty'
+import { OracleLoader } from '../OracleLoader'
+import { usePulseCards } from './usePulseCards'
 
-/** Поиск по каталогу показателей: определение, владелец, источник, свежесть и цель. */
-export function MetricCatalogPanel({ catalog }: { catalog: BiCatalog | null }) {
+/**
+ * Сейчас по показателю — в каноне карточки пульса: значение за его период,
+ * изменение тоном, затем цель одной строкой с полосой.
+ */
+function MetricNow({ metric, card }: { metric: BiMetricInfo; card: BiPulseCard | null }) {
+  const known = card != null && card.status !== 'UNKNOWN' && card.value != null
+  const tone = changeTone(card?.direction, metric.goal?.direction)
+  const directionWord = changeDirectionWord(card?.direction)
+  const progress =
+    metric.goal != null && card?.goalProgressPct != null
+      ? Math.round(clampProgress(card.goalProgressPct))
+      : null
+  const goalLine =
+    metric.goal != null
+      ? goalTargetLabel(metric.goal.target, metric.goal.direction, metric.unit)
+      : ''
+  if (card == null && goalLine.length === 0) {
+    return null
+  }
+  return (
+    <div className="bi-metric__now">
+      {known && card != null && (
+        <>
+          <span className="bi-metric__value">{card.value}</span>
+          {card.changePct != null && (
+            <span className={`bi-change--${tone} bi-metric__change`}>
+              <span aria-hidden="true">{changeArrow(card.direction)}</span>
+              {formatChange(card.changePct)}
+              {directionWord.length > 0 && (
+                <span className="bi-visually-hidden"> {directionWord}</span>
+              )}
+            </span>
+          )}
+        </>
+      )}
+      {card != null && !known && <span className="bi-metric__nodata">Нет данных</span>}
+      {goalLine.length > 0 && (
+        <div className="bi-goal bi-metric__goalline">
+          <div className="bi-goal__row">
+            <span>{goalLine}</span>
+            {progress != null && <span>· {formatFraction(progress, 0)} %</span>}
+          </div>
+          {progress != null && (
+            <div
+              className="bi-progress"
+              role="progressbar"
+              aria-label={`Прогресс к цели «${metric.label}»: ${progress} %`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={progress}
+            >
+              <span className="bi-progress__bar" style={{ width: `${progress}%` }} />
+            </div>
+          )}
+        </div>
+      )}
+      {card != null && card.periodLabel.length > 0 && (
+        <span className="bi-metric__period">{card.periodLabel}</span>
+      )}
+    </div>
+  )
+}
+
+/** Каталог показателей: сейчас, определение, владелец, источник, цель и история версий. */
+export function MetricCatalogPanel({
+  catalog,
+  catalogLoading,
+  catalogError,
+  onRetryCatalog,
+}: {
+  catalog: BiCatalog | null
+  catalogLoading: boolean
+  catalogError: unknown
+  onRetryCatalog: () => void
+}) {
   const [query, setQuery] = useState('')
+  const { cards } = usePulseCards()
   const metrics = useMemo(() => {
     const list = catalog?.metrics ?? []
     const search = query.trim().toLowerCase()
@@ -25,16 +110,31 @@ export function MetricCatalogPanel({ catalog }: { catalog: BiCatalog | null }) {
   }, [catalog, query])
 
   if (catalog == null) {
-    return <OracleEmpty title="Каталог метрик недоступен" hint="Загрузите каталог показателей." />
+    if (catalogLoading) {
+      return <OracleLoader text="Загружаю каталог показателей…" />
+    }
+    const failure = catalogError != null ? describeError(catalogError) : null
+    return (
+      <div className="bi-errorbox">
+        <p className="state state--error" role="alert" title={failure?.detail}>
+          {failure?.title ?? 'Каталог показателей недоступен'}
+        </p>
+        <button type="button" className="btn btn--ghost bi-btn-sm" onClick={onRetryCatalog}>
+          Повторить
+        </button>
+      </div>
+    )
   }
 
   return (
     <section className="bi-block" aria-labelledby="bi-metrics-title">
       <div className="bi-block__head">
         <h3 className="panel__title" id="bi-metrics-title">
-          Каталог метрик
+          Каталог показателей
         </h3>
-        <span className="panel__hint">{metrics.length} показателей</span>
+        <span className="panel__hint">
+          {formatCount(metrics.length, ['показатель', 'показателя', 'показателей'])}
+        </span>
       </div>
       <div className="bi-catalog__search">
         <input
@@ -42,12 +142,12 @@ export function MetricCatalogPanel({ catalog }: { catalog: BiCatalog | null }) {
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Поиск по названию, описанию, владельцу или источнику"
-          aria-label="Поиск по каталогу метрик"
+          placeholder="Поиск: название, описание, владелец, источник"
+          aria-label="Поиск по каталогу показателей"
         />
       </div>
       {metrics.length === 0 ? (
-        <OracleEmpty title="Ничего не найдено" hint="Измените запрос поиска." />
+        <OracleEmpty title="Ничего не найдено" hint="Измените запрос." />
       ) : (
         <div className="bi-catalog">
           {metrics.map((metric) => {
@@ -55,51 +155,33 @@ export function MetricCatalogPanel({ catalog }: { catalog: BiCatalog | null }) {
             const dimensions = metric.dimensions
               .map((id) => catalog.dimensions.find((dimension) => dimension.id === id)?.label ?? id)
               .join(', ')
+            const card = cards.find((entry) => entry.metric === metric.id) ?? null
+            // Единица уже внутри значения — в строке владельца не дублируется.
+            const valueKnown = card != null && card.status !== 'UNKNOWN' && card.value != null
             return (
               <article key={metric.id} className="bi-metric">
                 <div className="bi-metric__head">
                   <h4 className="bi-metric__title">{metric.label}</h4>
-                  {metric.goal != null && (
-                    <span className="badge badge--info">
-                      {goalTargetLabel(metric.goal.target, metric.goal.direction, metric.unit)}
-                    </span>
-                  )}
                   {metric.certified && <span className="badge badge--ok">Сертифицировано</span>}
                 </div>
+                <MetricNow metric={metric} card={card} />
                 <p className="bi-metric__desc">{metric.description}</p>
-                <dl className="bi-metric__meta">
-                  <div>
-                    <dt>Владелец</dt>
-                    <dd>{metric.owner}</dd>
-                  </div>
-                  <div>
-                    <dt>Источник</dt>
-                    <dd>{source?.label ?? metric.source}</dd>
-                  </div>
-                  <div>
-                    <dt>Единица</dt>
-                    <dd>{metric.unit ?? '—'}</dd>
-                  </div>
-                  <div>
-                    <dt>Свежесть</dt>
-                    <dd>{metric.freshness ?? '—'}</dd>
-                  </div>
-                  <div>
-                    <dt>Версия</dt>
-                    <dd>v{metric.version}</dd>
-                  </div>
-                  <div>
-                    <dt>Измерения</dt>
-                    <dd>{dimensions || '—'}</dd>
-                  </div>
-                </dl>
+                <p className="bi-metric__line">
+                  {metric.owner} · {source?.label ?? metric.source}
+                  {metric.unit && !valueKnown ? ` · ${metric.unit}` : ''}
+                </p>
+                <p className="bi-metric__line bi-metric__line--muted">
+                  Версия {metric.version}
+                  {metric.freshness ? ` · ${metric.freshness}` : ''}
+                  {` · Измерения: ${dimensions || '—'}`}
+                </p>
                 {metric.history.length > 0 && (
                   <details className="bi-metric__history">
                     <summary>История версий</summary>
                     <ul>
                       {metric.history.map((entry) => (
                         <li key={`${entry.version}-${entry.date}`}>
-                          <strong>v{entry.version}</strong> · {entry.date} — {entry.note}
+                          <strong>Версия {entry.version}</strong> · {entry.date} — {entry.note}
                         </li>
                       ))}
                     </ul>

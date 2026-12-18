@@ -564,6 +564,10 @@ describe('BiService B1: дашборды, пульс и drill-down', () => {
     const digest = service.alertDigest(actor)
     expect(digest.triggeredCount).toBe(1)
     expect(digest.text).toContain('Выручка')
+    // В отчёте подписи вместо сырых идентификаторов и дата вместо ISO-времени.
+    expect(digest.text).toContain('порог 90 %')
+    expect(digest.text).not.toContain('sales.revenue')
+    expect(digest.text).not.toMatch(/\d{4}-\d{2}-\d{2}T/)
     const delivery = service.recordAlertDelivery(actor, {
       channel: 'telegram',
       status: 'sent',

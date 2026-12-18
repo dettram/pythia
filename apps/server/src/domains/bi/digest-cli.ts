@@ -61,7 +61,7 @@ async function main(): Promise<void> {
     service.recordAlertDelivery(LOCAL_OWNER, {
       channel: 'none',
       status: 'skipped',
-      detail: 'Каналы не настроены: BI_ALERT_TELEGRAM_BOT_TOKEN/CHAT_ID или BI_ALERT_WEBHOOK_URL',
+      detail: 'Каналы отправки не настроены (Telegram или webhook)',
       triggeredCount: digest.triggeredCount,
     })
     service.close()

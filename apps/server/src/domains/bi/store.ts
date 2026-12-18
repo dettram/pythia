@@ -1226,7 +1226,7 @@ export class BiStore {
     }
     const metric = typeof input.metric === 'string' ? input.metric.trim() : ''
     if (metric.length === 0) {
-      throw new BiStoreError('INVALID_INPUT', 'Не задан показатель алерта', 'metric')
+      throw new BiStoreError('INVALID_INPUT', 'Не задан показатель оповещения', 'metric')
     }
     const thresholdPct = Number(input.thresholdPct)
     if (!Number.isFinite(thresholdPct) || thresholdPct < 0 || thresholdPct > 100) {

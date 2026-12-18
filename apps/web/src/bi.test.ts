@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest'
 import {
   BI_TOKEN_KEY,
   actionLabel,
+  alertStateFor,
   auditActionLabel,
   auditDetails,
+  auditMeta,
   auditStatusLabel,
+  auditSummary,
   authErrorText,
   biErrorMessage,
   biFileName,
@@ -32,6 +35,7 @@ import {
   filterChipLabel,
   formatChange,
   goalTargetLabel,
+  goalTargetShort,
   graphqlErrorMessage,
   isDraftDirty,
   isLocalWidgetId,
@@ -244,6 +248,45 @@ describe('подписи видов и действий', () => {
       'строк: 12 · ок · SELECT 1',
     )
     expect(auditDetails({ rowCount: null, detail: null, sql: null })).toBe('—')
+    expect(auditMeta({ rowCount: 12, detail: 'ок' })).toBe('строк: 12 · ок')
+    expect(auditMeta({ rowCount: null, detail: '  ' })).toBe('')
+  })
+
+  it('сводка журнала считает запросы, вопросы и сбои', () => {
+    const entry = (action: string, status: string | null, ms: number | null) => ({
+      id: `${action}-${String(status)}-${String(ms)}`,
+      createdAt: '2026-12-19T00:20:00.000Z',
+      login: 'local',
+      role: 'OWNER',
+      action,
+      metric: null,
+      question: null,
+      sql: null,
+      status,
+      rowCount: null,
+      ms,
+      detail: null,
+    })
+    const summary = auditSummary([
+      entry('query', 'ANSWER', 1),
+      entry('query', 'ERROR', 12),
+      entry('pulse', 'ANSWER', 0),
+      entry('sql', 'FORBIDDEN', 3),
+      entry('ask', 'REFUSE', 5),
+      entry('drill', 'OK', null),
+      entry('login', null, 2),
+    ])
+    expect(summary).toEqual({
+      total: 7,
+      queries: 4,
+      questions: 1,
+      drills: 1,
+      refusals: 1,
+      errors: 1,
+      denied: 1,
+      maxMs: 12,
+    })
+    expect(auditSummary([]).maxMs).toBeNull()
   })
 })
 
@@ -314,6 +357,34 @@ describe('изменение показателя', () => {
     expect(goalTargetLabel(45, null, '')).toBe('Цель: рост до 45')
     expect(goalTargetLabel(null, 'up', '%')).toBe('')
     expect(goalTargetLabel(Number.NaN, 'up', '%')).toBe('')
+  })
+
+  it('цель без слова «Цель:» — для колонок таблиц', () => {
+    expect(goalTargetShort(50, 'up', '%')).toBe('рост до 50 %')
+    expect(goalTargetShort(100, 'down', null)).toBe('снижение до 100')
+    expect(goalTargetShort(null, 'up', '%')).toBe('')
+  })
+
+  it('состояние оповещения: риск ставит сервер, без правила — прогресс из пульса', () => {
+    expect(alertStateFor(null, null, { goalProgressPct: 81 })).toEqual({
+      state: 'none',
+      progress: 81,
+      label: 'Нет правила',
+    })
+    expect(alertStateFor({ enabled: false }, null, { goalProgressPct: 81 }).state).toBe('off')
+    expect(alertStateFor({ enabled: true }, { progressPct: 62, triggered: true }, null)).toEqual({
+      state: 'risk',
+      progress: 62,
+      label: 'Риск',
+    })
+    expect(alertStateFor({ enabled: true }, { progressPct: 95, triggered: false }, null)).toEqual({
+      state: 'ok',
+      progress: 95,
+      label: 'Норма',
+    })
+    expect(
+      alertStateFor({ enabled: true }, { progressPct: null, triggered: false }, null),
+    ).toMatchObject({ state: 'nodata', progress: null })
   })
 
   it('прогресс к цели зажат в 0…100', () => {

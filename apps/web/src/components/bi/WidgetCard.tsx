@@ -10,6 +10,7 @@ import type {
   BiWidget,
   BiFilterInput,
 } from '../../graphql/bi'
+import { useOverflowX } from './useOverflowX'
 
 export interface WidgetCardProps {
   widget: BiWidget
@@ -100,9 +101,9 @@ export function WidgetCard({
     >
       <header className="bi-widget__head">
         <div className="bi-widget__heading">
-          <h3 className="bi-widget__title" id={headingId}>
+          <h4 className="bi-widget__title" id={headingId}>
             {widget.title}
-          </h3>
+          </h4>
         </div>
         <div className="bi-widget__actions">
           <button
@@ -133,7 +134,7 @@ export function WidgetCard({
           </p>
         )}
         {failure != null && (
-          <p className="state state--error" title={failure.detail}>
+          <p className="state state--error" role="alert" title={failure.detail}>
             {failure.title}
           </p>
         )}
@@ -396,10 +397,17 @@ function ItemsTable({
   canSlice: boolean
   onDrill: (clickedLabel: string | null) => void
 }) {
+  const wrap = useOverflowX<HTMLDivElement>()
   return (
-    <div className="bi-table-wrap">
+    <div
+      ref={wrap.ref}
+      className="bi-table-wrap"
+      tabIndex={wrap.overflows ? 0 : undefined}
+      role={wrap.overflows ? 'region' : undefined}
+      aria-label={wrap.overflows ? 'Таблица значений, прокручивается по горизонтали' : undefined}
+    >
       <table className="bi-table">
-        <caption className="vh">Значения по разрезу</caption>
+        <caption className="vh">Значения по измерению</caption>
         <thead>
           <tr>
             <th scope="col">{sliceLabel}</th>

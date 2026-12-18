@@ -40,8 +40,8 @@ export function AnalyticsScreen() {
 
   const sections: Array<{ id: AnalyticsSection; label: string }> = [
     { id: 'dashboard', label: 'Дашборд' },
-    { id: 'metrics', label: 'Метрики' },
-    { id: 'alerts', label: 'Алерты' },
+    { id: 'metrics', label: 'Показатели' },
+    { id: 'alerts', label: 'Оповещения' },
     ...(accessAllowed ? [{ id: 'access' as const, label: 'Доступ' }] : []),
     ...(sqlAllowed ? [{ id: 'sql' as const, label: 'SQL' }] : []),
     ...(auditAllowed ? [{ id: 'audit' as const, label: 'Журнал' }] : []),
@@ -63,7 +63,7 @@ export function AnalyticsScreen() {
 
       {authFailure != null && auth == null && (
         <div className="bi-errorbox">
-          <p className="state state--error" title={authFailure.detail}>
+          <p className="state state--error" role="alert" title={authFailure.detail}>
             {authFailure.title}
           </p>
           <button
@@ -139,20 +139,35 @@ export function AnalyticsScreen() {
                 />
               )}
 
-              {activeSection === 'metrics' && <MetricCatalogPanel catalog={catalog} />}
+              {activeSection === 'metrics' && (
+                <MetricCatalogPanel
+                  catalog={catalog}
+                  catalogLoading={catalogQuery.loading}
+                  catalogError={catalogQuery.error}
+                  onRetryCatalog={() => void catalogQuery.refetch()}
+                />
+              )}
 
-              {activeSection === 'alerts' && <AlertsPanel catalog={catalog} />}
+              {activeSection === 'alerts' && (
+                <AlertsPanel
+                  catalog={catalog}
+                  catalogLoading={catalogQuery.loading}
+                  catalogError={catalogQuery.error}
+                  onRetryCatalog={() => void catalogQuery.refetch()}
+                  canEdit={canEdit}
+                />
+              )}
 
               {activeSection === 'access' && accessAllowed && <AccessPanel />}
 
               {activeSection === 'sql' && (
                 <>
                   {catalogQuery.loading && catalog == null && (
-                    <OracleLoader text="Загружаю каталог источников…" />
+                    <OracleLoader text="Загружаю каталог показателей…" />
                   )}
                   {catalogFailure != null && catalog == null && (
                     <div className="bi-errorbox">
-                      <p className="state state--error" title={catalogFailure.detail}>
+                      <p className="state state--error" role="alert" title={catalogFailure.detail}>
                         {catalogFailure.title}
                       </p>
                       <button
@@ -167,8 +182,8 @@ export function AnalyticsScreen() {
                   {catalog != null && <SqlPanel catalog={catalog} />}
                   {catalog == null && !catalogQuery.loading && catalogFailure == null && (
                     <OracleEmpty
-                      title="Каталог источников недоступен"
-                      hint="SQL-консоль откроется, когда загрузится список источников."
+                      title="Каталог показателей недоступен"
+                      hint="SQL откроется, когда загрузится каталог показателей."
                     />
                   )}
                 </>

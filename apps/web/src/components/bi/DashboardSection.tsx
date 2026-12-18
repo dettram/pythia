@@ -118,6 +118,9 @@ export function DashboardSection({
   const [librarySearch, setLibrarySearch] = useState('')
   const [favorites, setFavorites] = useState<string[]>(readFavoriteDashboards)
   const [editing, setEditing] = useState(false)
+  const editButtonRef = useRef<HTMLButtonElement>(null)
+  const titleInputRef = useRef<HTMLInputElement>(null)
+  const focusAfterEdit = useRef(false)
   const favoriteSet = useMemo(() => new Set(favorites), [favorites])
   const libraryDashboards = useMemo(() => {
     const query = librarySearch.trim().toLowerCase()
@@ -165,6 +168,17 @@ export function DashboardSection({
       setDraft(draftFromDashboard(first))
     }
   }, [dashboardsQuery.data, draft])
+
+  // Фокус следует за режимом: в правке он в поле «Название», после выхода из
+  // правки — снова на кнопке «Изменить» (кнопки режима размонтируются).
+  useEffect(() => {
+    if (editing) {
+      titleInputRef.current?.focus()
+    } else if (focusAfterEdit.current) {
+      focusAfterEdit.current = false
+      editButtonRef.current?.focus()
+    }
+  }, [editing])
 
   const updateDraft = (patch: Partial<DashboardDraft>) => {
     setDraft((current) => (current == null ? current : { ...current, ...patch }))
@@ -228,6 +242,7 @@ export function DashboardSection({
       }
       await dashboardsQuery.refetch().catch(() => undefined)
       setDraft(draftFromDashboard(result))
+      focusAfterEdit.current = true
       setEditing(false)
     } catch (err) {
       setSaveError(biErrorMessage(err, 'Не удалось сохранить дашборд. Попробуйте ещё раз.'))
@@ -252,6 +267,7 @@ export function DashboardSection({
       const remaining = refetched.data?.biDashboards ?? []
       const next = remaining[0]
       setDraft(next != null ? draftFromDashboard(next) : null)
+      focusAfterEdit.current = true
       setEditing(false)
     } catch (err) {
       setSaveError(biErrorMessage(err, 'Не удалось удалить дашборд. Попробуйте ещё раз.'))
@@ -270,6 +286,7 @@ export function DashboardSection({
       const first = dashboards[0] ?? null
       setDraft(first != null ? draftFromDashboard(first) : null)
     }
+    focusAfterEdit.current = true
     setEditing(false)
     setSaveError(null)
   }
@@ -428,7 +445,11 @@ export function DashboardSection({
       )}
       {dashboardsQuery.error != null && dashboardsQuery.data == null && (
         <div className="bi-errorbox">
-          <p className="state state--error" title={describeError(dashboardsQuery.error).detail}>
+          <p
+            className="state state--error"
+            role="alert"
+            title={describeError(dashboardsQuery.error).detail}
+          >
             {describeError(dashboardsQuery.error).title}
           </p>
           <button
@@ -441,7 +462,9 @@ export function DashboardSection({
         </div>
       )}
 
-      {!canEdit && draft != null && <p className="bi-note">Наблюдатель — только просмотр.</p>}
+      {!canEdit && draft != null && (
+        <p className="bi-note">Наблюдатель — только просмотр; изменяют владелец и аналитик.</p>
+      )}
 
       {dashboardsQuery.data != null && draft == null && (
         <>
@@ -530,6 +553,7 @@ export function DashboardSection({
                     Создать
                   </button>
                   <button
+                    ref={editButtonRef}
                     type="button"
                     className="btn"
                     onClick={() => setEditing(true)}
@@ -557,6 +581,7 @@ export function DashboardSection({
               <label className="bi-control bi-control--grow">
                 <span>Название</span>
                 <input
+                  ref={titleInputRef}
                   className="bi-input"
                   type="text"
                   value={draft.title}
@@ -676,7 +701,7 @@ export function DashboardSection({
       {catalogLoading && catalog == null && <OracleLoader text="Загружаю каталог…" />}
       {catalogFailure != null && (
         <div className="bi-errorbox">
-          <p className="state state--error" title={catalogFailure.detail}>
+          <p className="state state--error" role="alert" title={catalogFailure.detail}>
             {catalogFailure.title}
           </p>
           <button type="button" className="btn btn--ghost bi-btn-sm" onClick={onRetryCatalog}>

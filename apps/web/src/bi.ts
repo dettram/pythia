@@ -8,6 +8,8 @@ import { describeError } from './errors'
 import { formatCount, formatNumber, formatPercent } from './format'
 import type {
   BiAction,
+  BiAlertRule,
+  BiAlertStatus,
   BiAppliedFilter,
   BiAuditEntry,
   BiAuthState,
@@ -21,6 +23,7 @@ import type {
   BiPeriod,
   BiPeriodInput,
   BiPeriodKind,
+  BiPulseCard,
   BiQueryInput,
   BiQuerySpec,
   BiRole,
@@ -228,8 +231,8 @@ export function auditStatusLabel(status: string | null | undefined): string {
   }
 }
 
-/** Детали строки журнала: число строк, примечание и SQL — одной строкой. */
-export function auditDetails(entry: Pick<BiAuditEntry, 'detail' | 'sql' | 'rowCount'>): string {
+/** Строка журнала без SQL: число строк и примечание — «строк: 12 · ок»; пусто — ''. */
+export function auditMeta(entry: Pick<BiAuditEntry, 'detail' | 'rowCount'>): string {
   const parts: string[] = []
   if (entry.rowCount != null) {
     parts.push(`строк: ${formatNumber(entry.rowCount)}`)
@@ -237,10 +240,74 @@ export function auditDetails(entry: Pick<BiAuditEntry, 'detail' | 'sql' | 'rowCo
   if (entry.detail != null && entry.detail.trim().length > 0) {
     parts.push(entry.detail.trim())
   }
+  return parts.join(' · ')
+}
+
+/** Детали строки журнала: число строк, примечание и SQL — одной строкой. */
+export function auditDetails(entry: Pick<BiAuditEntry, 'detail' | 'sql' | 'rowCount'>): string {
+  const parts: string[] = []
+  const meta = auditMeta(entry)
+  if (meta.length > 0) {
+    parts.push(meta)
+  }
   if (entry.sql != null && entry.sql.trim().length > 0) {
     parts.push(entry.sql.trim())
   }
   return parts.length > 0 ? parts.join(' · ') : '—'
+}
+
+export interface AuditSummary {
+  total: number
+  queries: number
+  questions: number
+  drills: number
+  refusals: number
+  errors: number
+  denied: number
+  maxMs: number | null
+}
+
+/** Сводка по загруженным строкам журнала: сколько было запросов, вопросов и сбоев. */
+export function auditSummary(entries: readonly BiAuditEntry[]): AuditSummary {
+  const summary: AuditSummary = {
+    total: entries.length,
+    queries: 0,
+    questions: 0,
+    drills: 0,
+    refusals: 0,
+    errors: 0,
+    denied: 0,
+    maxMs: null,
+  }
+  for (const entry of entries) {
+    switch (entry.action.trim().toLowerCase()) {
+      case 'query':
+      case 'pulse':
+      case 'sql':
+        summary.queries += 1
+        break
+      case 'ask':
+        summary.questions += 1
+        break
+      case 'drill':
+        summary.drills += 1
+        break
+      default:
+        break
+    }
+    const status = auditStatusLabel(entry.status)
+    if (status === 'отказ') {
+      summary.refusals += 1
+    } else if (status === 'ошибка') {
+      summary.errors += 1
+    } else if (status === 'отказ в доступе') {
+      summary.denied += 1
+    }
+    if (entry.ms != null && Number.isFinite(entry.ms)) {
+      summary.maxMs = Math.max(summary.maxMs ?? 0, entry.ms)
+    }
+  }
+  return summary
 }
 
 // ---------- Периоды ----------
@@ -350,8 +417,8 @@ export function changeDirectionWord(direction: string | null | undefined): strin
   return ''
 }
 
-/** Короткая строка цели для компактной карточки: «Цель: рост до 50 %». */
-export function goalTargetLabel(
+/** Цель без слова «Цель:» — для колонок таблиц: «рост до 50 %». */
+export function goalTargetShort(
   target: number | null | undefined,
   direction: string | null | undefined,
   unit: string | null | undefined,
@@ -361,7 +428,51 @@ export function goalTargetLabel(
   }
   const prefix = direction === 'down' ? 'снижение до' : 'рост до'
   const suffix = unit != null && unit.trim().length > 0 ? ` ${unit.trim()}` : ''
-  return `Цель: ${prefix} ${formatNumber(target)}${suffix}`
+  return `${prefix} ${formatNumber(target)}${suffix}`
+}
+
+/** Короткая строка цели для компактной карточки: «Цель: рост до 50 %». */
+export function goalTargetLabel(
+  target: number | null | undefined,
+  direction: string | null | undefined,
+  unit: string | null | undefined,
+): string {
+  const short = goalTargetShort(target, direction, unit)
+  return short.length > 0 ? `Цель: ${short}` : ''
+}
+
+export type AlertState = 'risk' | 'ok' | 'nodata' | 'off' | 'none'
+
+export interface AlertStateView {
+  state: AlertState
+  progress: number | null
+  label: string
+}
+
+/**
+ * Состояние оповещения по цели. Риск — прогресс ниже порога включённого
+ * правила (признак ставит сервер). Без правила прогресс всё равно показывается
+ * из пульса — та же серверная формула, чтобы цель была видна сразу.
+ */
+export function alertStateFor(
+  rule: Pick<BiAlertRule, 'enabled'> | null,
+  status: Pick<BiAlertStatus, 'progressPct' | 'triggered'> | null,
+  card: Pick<BiPulseCard, 'goalProgressPct'> | null,
+): AlertStateView {
+  const progress = status?.progressPct ?? card?.goalProgressPct ?? null
+  if (rule == null) {
+    return { state: 'none', progress, label: 'Нет правила' }
+  }
+  if (!rule.enabled) {
+    return { state: 'off', progress, label: 'Выключено' }
+  }
+  if (status?.triggered === true) {
+    return { state: 'risk', progress, label: 'Риск' }
+  }
+  if (progress == null) {
+    return { state: 'nodata', progress, label: 'Нет данных' }
+  }
+  return { state: 'ok', progress, label: 'Норма' }
 }
 
 export function clampProgress(pct: number | null | undefined): number {

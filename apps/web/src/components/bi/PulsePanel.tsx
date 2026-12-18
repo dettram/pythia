@@ -36,7 +36,7 @@ function buildSignals(cards: BiPulseCard[]): string[] {
  * иначе короткой пометкой в карточке.
  */
 export function PulsePanel({ period }: { period: BiPeriodInput | null }) {
-  const { data, loading, error } = useQuery(BI_PULSE_QUERY, {
+  const { data, loading, error, refetch } = useQuery(BI_PULSE_QUERY, {
     variables: { period },
   })
   const cards = data?.biPulse ?? []
@@ -118,25 +118,30 @@ export function PulsePanel({ period }: { period: BiPeriodInput | null }) {
     <section className="bi-block" aria-labelledby="bi-pulse-title">
       <div className="bi-block__head">
         <h3 className="panel__title" id="bi-pulse-title">
-          Ключевые показатели
+          Пульс показателей
         </h3>
         {cards.length > 0 && <span className="panel__hint">{headerHint}</span>}
       </div>
 
       {loading && data == null && <OracleLoader text="Считаю показатели…" />}
       {failure != null && (
-        <p className="state state--error" title={failure.detail}>
-          {failure.title}
-        </p>
+        <div className="bi-errorbox">
+          <p className="state state--error" role="alert" title={failure.detail}>
+            {failure.title}
+          </p>
+          <button type="button" className="btn btn--ghost bi-btn-sm" onClick={() => void refetch()}>
+            Повторить
+          </button>
+        </div>
       )}
       {!loading && failure == null && cards.length === 0 && (
-        <p className="panel__note">Показателей пока нет — реестр метрик пуст.</p>
+        <p className="panel__note">Показателей пока нет — реестр пуст.</p>
       )}
 
       {primary.length > 0 && <div className="bi-pulse">{primary.map(renderCard)}</div>}
       {signals.length > 0 && (
-        <div className="bi-insight" aria-label="Главное за период">
-          <span className="bi-insight__label">Главное за период</span>
+        <div className="bi-insight" role="group" aria-label="Сигналы периода">
+          <span className="bi-insight__label">Сигналы периода</span>
           <ul className="bi-insight__list">
             {signals.map((signal) => (
               <li key={signal}>{signal}</li>

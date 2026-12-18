@@ -1150,17 +1150,17 @@ export class BiService {
   }
 
   listAlertDeliveries(actor: BiActor = LOCAL_OWNER, limit = 20): BiAlertDelivery[] {
-    this.requireRole(actor, ['owner', 'analyst'], 'Доставки алертов доступны аналитику и владельцу')
+    this.requireRole(actor, ['owner', 'analyst'], 'Отправка отчёта доступна аналитику и владельцу')
     return this.store.listAlertDeliveries(actor.workspaceId, limit)
   }
 
   recordAlertDelivery(actor: BiActor, input: BiAlertDeliveryInput): BiAlertDelivery {
-    this.requireRole(actor, ['owner', 'analyst'], 'Доставки алертов доступны аналитику и владельцу')
+    this.requireRole(actor, ['owner', 'analyst'], 'Отправка отчёта доступна аналитику и владельцу')
     return this.store.recordAlertDelivery(actor.workspaceId, input)
   }
 
   createAlertRule(actor: BiActor, input: BiAlertRuleInput): BiAlertRule {
-    this.requireRole(actor, ['owner', 'analyst'], 'Алерты доступны аналитику и владельцу')
+    this.requireRole(actor, ['owner', 'analyst'], 'Оповещения доступны аналитику и владельцу')
     if (this.definition.metrics.find((metric) => metric.id === input.metric) == null) {
       throw new BiStoreError('INVALID_INPUT', 'Показатель не найден в реестре', 'metric')
     }
@@ -1168,7 +1168,7 @@ export class BiService {
   }
 
   updateAlertRule(actor: BiActor, id: string, input: Partial<BiAlertRuleInput>): BiAlertRule {
-    this.requireRole(actor, ['owner', 'analyst'], 'Алерты доступны аналитику и владельцу')
+    this.requireRole(actor, ['owner', 'analyst'], 'Оповещения доступны аналитику и владельцу')
     if (
       input.metric != null &&
       this.definition.metrics.find((metric) => metric.id === input.metric) == null
@@ -1177,15 +1177,15 @@ export class BiService {
     }
     const updated = this.store.updateAlertRule(id, actor.workspaceId, input)
     if (updated === null) {
-      throw new BiStoreError('NOT_FOUND', 'Алерт не найден', 'id')
+      throw new BiStoreError('NOT_FOUND', 'Правило оповещения не найдено', 'id')
     }
     return updated
   }
 
   deleteAlertRule(actor: BiActor, id: string): boolean {
-    this.requireRole(actor, ['owner', 'analyst'], 'Алерты доступны аналитику и владельцу')
+    this.requireRole(actor, ['owner', 'analyst'], 'Оповещения доступны аналитику и владельцу')
     if (!this.store.deleteAlertRule(id, actor.workspaceId)) {
-      throw new BiStoreError('NOT_FOUND', 'Алерт не найден', 'id')
+      throw new BiStoreError('NOT_FOUND', 'Правило оповещения не найдено', 'id')
     }
     return true
   }
@@ -1214,16 +1214,24 @@ export class BiService {
   alertDigest(actor: BiActor = LOCAL_OWNER): BiAlertDigest {
     const items = this.alertStatuses(actor).filter((status) => status.triggered)
     const checkedAt = new Date().toISOString()
-    const lines = [`Дайджест алертов BI — ${checkedAt}`]
+    // 2026-12-19T21:20:00.000Z → «19.12.2026 21:20 UTC»: дата понятна человеку.
+    const day = checkedAt.slice(0, 10).split('-').reverse().join('.')
+    const stamp = `${day} ${checkedAt.slice(11, 16)} UTC`
+    const lines = [`Отчёт по оповещениям — ${stamp}`]
     if (items.length === 0) {
-      lines.push('Сработавших алертов нет.')
+      lines.push('Сработавших оповещений нет.')
     } else {
       for (const item of items) {
         const progress =
           item.progressPct == null ? 'нет данных' : `${Math.round(item.progressPct)} %`
-        lines.push(
-          `- ${item.label}: ${progress}, порог ${item.rule.thresholdPct} %, цель ${item.rule.metric}`,
-        )
+        const metric = this.definition.metrics.find((entry) => entry.id === item.rule.metric)
+        const goal = metric?.goal ?? null
+        const unit = metric?.unit != null && metric.unit.length > 0 ? ` ${metric.unit}` : ''
+        const target =
+          goal == null
+            ? ''
+            : `, цель ${goal.direction === 'down' ? 'снижение до' : 'рост до'} ${formatRu(goal.target)}${unit}`
+        lines.push(`- ${item.label}: ${progress}, порог ${item.rule.thresholdPct} %${target}`)
       }
     }
     return {

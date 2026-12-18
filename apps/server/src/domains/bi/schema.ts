@@ -36,6 +36,8 @@ export const biTypeDefs = gql`
     biAlertStatuses: [BiAlertStatus!]!
     "Дайджест сработавших алертов: текст для отправки и список срабатываний."
     biAlertDigest: BiAlertDigest!
+    "Журнал доставок дайджеста алертов (последние записи)."
+    biAlertDeliveries(limit: Int = 20): [BiAlertDelivery!]!
   }
 
   type Mutation {
@@ -428,6 +430,17 @@ export const biTypeDefs = gql`
     triggeredCount: Int!
     checkedAt: String!
     items: [BiAlertStatus!]!
+  }
+
+  "Запись о доставке дайджеста алертов."
+  type BiAlertDelivery {
+    id: ID!
+    workspaceId: ID!
+    channel: String!
+    status: String!
+    detail: String
+    triggeredCount: Int!
+    createdAt: String!
   }
 
   "Колонка детальной выгрузки."

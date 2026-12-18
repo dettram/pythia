@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { goalTargetLabel } from '../../bi'
 import {
   BI_ALERT_DIGEST_QUERY,
+  BI_ALERT_DELIVERIES_QUERY,
   BI_ALERT_RULES_QUERY,
   BI_ALERT_STATUSES_QUERY,
   BI_CREATE_ALERT_RULE_MUTATION,
@@ -18,6 +19,7 @@ import { OracleLoader } from '../OracleLoader'
 export function AlertsPanel({ catalog }: { catalog: BiCatalog | null }) {
   const rulesQuery = useQuery(BI_ALERT_RULES_QUERY)
   const statusesQuery = useQuery(BI_ALERT_STATUSES_QUERY)
+  const deliveriesQuery = useQuery(BI_ALERT_DELIVERIES_QUERY)
   const [createRule, { loading: creating }] = useMutation(BI_CREATE_ALERT_RULE_MUTATION)
   const [updateRule, { loading: updating }] = useMutation(BI_UPDATE_ALERT_RULE_MUTATION)
   const [deleteRule, { loading: deleting }] = useMutation(BI_DELETE_ALERT_RULE_MUTATION)
@@ -29,6 +31,7 @@ export function AlertsPanel({ catalog }: { catalog: BiCatalog | null }) {
   )
   const rules = rulesQuery.data?.biAlertRules ?? []
   const statuses = statusesQuery.data?.biAlertStatuses ?? []
+  const deliveries = deliveriesQuery.data?.biAlertDeliveries ?? []
   const failure =
     rulesQuery.error != null
       ? String(rulesQuery.error)
@@ -37,7 +40,7 @@ export function AlertsPanel({ catalog }: { catalog: BiCatalog | null }) {
         : null
 
   const refresh = async () => {
-    await Promise.all([rulesQuery.refetch(), statusesQuery.refetch()])
+    await Promise.all([rulesQuery.refetch(), statusesQuery.refetch(), deliveriesQuery.refetch()])
   }
 
   const onCreate = async (metric: string) => {
@@ -98,6 +101,19 @@ export function AlertsPanel({ catalog }: { catalog: BiCatalog | null }) {
         </div>
       </div>
       {digest != null && <pre className="bi-alert-digest">{digest}</pre>}
+      {deliveries.length > 0 && (
+        <div className="bi-alert-deliveries">
+          <span className="panel__hint">Последние доставки</span>
+          <ul>
+            {deliveries.map((delivery) => (
+              <li key={delivery.id}>
+                {delivery.createdAt} · {delivery.channel} · {delivery.status}
+                {delivery.detail ? ` · ${delivery.detail}` : ''}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <p className="bi-note">
         Правила хранятся в метабазе BI. Срабатывание видно на экране; внешние уведомления —
         следующий этап.

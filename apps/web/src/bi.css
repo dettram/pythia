@@ -473,6 +473,19 @@ select.bi-input {
   overflow-wrap: anywhere;
 }
 
+.bi-alert-deliveries {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.bi-alert-deliveries ul {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
 .bi-control--check {
   flex-direction: row;
   align-items: center;

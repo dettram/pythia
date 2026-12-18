@@ -340,6 +340,23 @@ export interface BiAlertDigest {
   items: BiAlertStatus[]
 }
 
+export interface BiAlertDelivery {
+  id: string
+  workspaceId: string
+  channel: string
+  status: string
+  detail: string | null
+  triggeredCount: number
+  createdAt: string
+}
+
+export interface BiAlertDeliveryInput {
+  channel: string
+  status: string
+  detail: string | null
+  triggeredCount: number
+}
+
 export interface BiDrillColumn {
   id: string
   label: string

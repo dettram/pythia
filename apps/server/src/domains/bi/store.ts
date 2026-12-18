@@ -20,6 +20,8 @@ import { dirname } from 'node:path'
 import Database from 'better-sqlite3'
 
 import type {
+  BiAlertDelivery,
+  BiAlertDeliveryInput,
   BiAlertRule,
   BiAlertRuleInput,
   BiAuditRecord,
@@ -184,6 +186,19 @@ CREATE TABLE IF NOT EXISTS alert_rules (
 );
 
 CREATE INDEX IF NOT EXISTS idx_alert_rules_workspace ON alert_rules(workspace_id, metric);
+
+CREATE TABLE IF NOT EXISTS alert_deliveries (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  channel TEXT NOT NULL,
+  status TEXT NOT NULL,
+  detail TEXT,
+  triggered_count INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_alert_deliveries_workspace
+  ON alert_deliveries(workspace_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_workspace_created
   ON audit(workspace_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_workspace_id ON audit(workspace_id, id DESC);
@@ -238,6 +253,16 @@ interface AlertRuleRow {
   enabled: number
   created_at: string
   updated_at: string
+}
+
+interface AlertDeliveryRow {
+  id: string
+  workspace_id: string
+  channel: string
+  status: string
+  detail: string | null
+  triggered_count: number
+  created_at: string
 }
 
 interface AuditRow {
@@ -1296,6 +1321,52 @@ export class BiStore {
       enabled: row.enabled !== 0,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
+    }
+  }
+
+  listAlertDeliveries(workspaceId: string, limit = 20): BiAlertDelivery[] {
+    const rows = this.all<AlertDeliveryRow>(
+      `SELECT id, workspace_id, channel, status, detail, triggered_count, created_at
+       FROM alert_deliveries WHERE workspace_id = ?
+       ORDER BY created_at DESC, id DESC LIMIT ?`,
+      workspaceId,
+      Math.max(1, Math.min(100, Math.trunc(limit))),
+    )
+    return rows.map((row) => ({
+      id: row.id,
+      workspaceId: row.workspace_id,
+      channel: row.channel,
+      status: row.status,
+      detail: row.detail,
+      triggeredCount: row.triggered_count,
+      createdAt: row.created_at,
+    }))
+  }
+
+  recordAlertDelivery(workspaceId: string, input: BiAlertDeliveryInput): BiAlertDelivery {
+    const id = randomUUID()
+    const createdAt = new Date().toISOString()
+    const triggeredCount = Math.max(0, Math.trunc(input.triggeredCount))
+    this.run(
+      `INSERT INTO alert_deliveries
+        (id, workspace_id, channel, status, detail, triggered_count, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      id,
+      workspaceId,
+      input.channel,
+      input.status,
+      input.detail,
+      triggeredCount,
+      createdAt,
+    )
+    return {
+      id,
+      workspaceId,
+      channel: input.channel,
+      status: input.status,
+      detail: input.detail,
+      triggeredCount,
+      createdAt,
     }
   }
 

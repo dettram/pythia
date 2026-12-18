@@ -34,6 +34,8 @@ import type {
   BiAlertRuleInput,
   BiAlertStatus,
   BiAlertDigest,
+  BiAlertDelivery,
+  BiAlertDeliveryInput,
   BiAnswer,
   BiAsking,
   BiAuditRecord,
@@ -1145,6 +1147,16 @@ export class BiService {
 
   listAlertRules(actor: BiActor = LOCAL_OWNER): BiAlertRule[] {
     return this.store.listAlertRules(actor.workspaceId)
+  }
+
+  listAlertDeliveries(actor: BiActor = LOCAL_OWNER, limit = 20): BiAlertDelivery[] {
+    this.requireRole(actor, ['owner', 'analyst'], 'Доставки алертов доступны аналитику и владельцу')
+    return this.store.listAlertDeliveries(actor.workspaceId, limit)
+  }
+
+  recordAlertDelivery(actor: BiActor, input: BiAlertDeliveryInput): BiAlertDelivery {
+    this.requireRole(actor, ['owner', 'analyst'], 'Доставки алертов доступны аналитику и владельцу')
+    return this.store.recordAlertDelivery(actor.workspaceId, input)
   }
 
   createAlertRule(actor: BiActor, input: BiAlertRuleInput): BiAlertRule {

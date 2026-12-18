@@ -643,6 +643,12 @@ export const biResolvers = {
         items: digest.items.map(alertStatusForGraphQL),
       }
     }),
+    biAlertDeliveries: guarded(
+      (_parent: unknown, args: { limit?: number | null }, context?: BiResolverContext) =>
+        getBiService()
+          .listAlertDeliveries(actorFromContext(context), args.limit ?? 20)
+          .map((delivery) => ({ ...delivery })),
+    ),
   },
   Mutation: {
     biCreateDashboard: guarded(

@@ -564,6 +564,14 @@ describe('BiService B1: дашборды, пульс и drill-down', () => {
     const digest = service.alertDigest(actor)
     expect(digest.triggeredCount).toBe(1)
     expect(digest.text).toContain('Выручка')
+    const delivery = service.recordAlertDelivery(actor, {
+      channel: 'telegram',
+      status: 'sent',
+      detail: null,
+      triggeredCount: 1,
+    })
+    expect(service.listAlertDeliveries(actor)[0]?.id).toBe(delivery.id)
+    expect(service.listAlertDeliveries(actor)[0]?.status).toBe('sent')
 
     const updated = service.updateAlertRule(actor, created.id, { thresholdPct: 50 })
     expect(updated.thresholdPct).toBe(50)

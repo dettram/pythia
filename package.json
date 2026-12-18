@@ -37,7 +37,8 @@
     "bi:pilot": "node scripts/fetch-bi-pilot.mjs",
     "bi:sync": "pnpm --filter @pythia/server exec tsx src/domains/bi/sync-cli.ts",
     "bi:mcp": "pnpm --filter @pythia/server exec tsx src/domains/bi/mcp-cli.ts",
-    "bi:check": "pnpm --filter @pythia/server exec tsx src/domains/bi/check-cli.ts"
+    "bi:check": "pnpm --filter @pythia/server exec tsx src/domains/bi/check-cli.ts",
+    "bi:digest": "pnpm --filter @pythia/server exec tsx src/domains/bi/digest-cli.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

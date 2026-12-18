@@ -576,6 +576,20 @@ export interface BiAlertDigestData {
   biAlertDigest: BiAlertDigest
 }
 
+export interface BiAlertDelivery {
+  id: string
+  workspaceId: string
+  channel: string
+  status: string
+  detail: string | null
+  triggeredCount: number
+  createdAt: string
+}
+
+export interface BiAlertDeliveriesData {
+  biAlertDeliveries: BiAlertDelivery[]
+}
+
 export interface BiAlertRulesData {
   biAlertRules: BiAlertRule[]
 }
@@ -659,6 +673,19 @@ export const BI_ALERT_DIGEST_QUERY: TypedDocumentNode<BiAlertDigestData> = gql`
         progressPct
         triggered
       }
+    }
+  }
+`
+
+export const BI_ALERT_DELIVERIES_QUERY: TypedDocumentNode<BiAlertDeliveriesData> = gql`
+  query BiAlertDeliveries {
+    biAlertDeliveries(limit: 5) {
+      id
+      channel
+      status
+      detail
+      triggeredCount
+      createdAt
     }
   }
 `

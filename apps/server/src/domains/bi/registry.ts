@@ -15,6 +15,7 @@ import type {
   BiDimensionValueDefinition,
   BiGoal,
   BiMetricDefinition,
+  BiMetricHistoryEntry,
   BiPeriodInput,
   BiPeriodKind,
   BiPolicies,
@@ -628,6 +629,30 @@ function validatePolicies(
   }
 }
 
+function validateMetricHistory(
+  raw: unknown,
+  path: string,
+  metricId: string,
+): BiMetricHistoryEntry[] | undefined {
+  if (raw === undefined || raw === null) {
+    return undefined
+  }
+  if (!Array.isArray(raw)) {
+    fail(`Метрика «${metricId}»: history должен быть массивом записей`, path)
+  }
+  return raw.map((entry, index) => {
+    const entryPath = `${path}[${index}]`
+    if (!isRecord(entry)) {
+      fail(`Метрика «${metricId}»: запись history должна быть объектом`, entryPath)
+    }
+    return {
+      version: readVersion(entry.version, `${entryPath}.version`, `Метрика «${metricId}»: версия`),
+      date: readNonEmptyString(entry.date, `${entryPath}.date`, `Метрика «${metricId}»: дата`),
+      note: readNonEmptyString(entry.note, `${entryPath}.note`, `Метрика «${metricId}»: заметка`),
+    }
+  })
+}
+
 function validateMetrics(
   raw: unknown,
   sourcesById: Map<string, BiSourceDefinition>,
@@ -668,6 +693,8 @@ function validateMetrics(
     )
     const defaultPeriod = parseBiPeriod(item.defaultPeriod, `${path}.defaultPeriod`)
     const goal = validateGoal(item.goal, `${path}.goal`, id)
+    const certified = item.certified === true
+    const history = validateMetricHistory(item.history, `${path}.history`, id)
 
     if (!Array.isArray(item.dimensions)) {
       fail(
@@ -721,6 +748,8 @@ function validateMetrics(
       version,
       ...(freshness === undefined ? {} : { freshness }),
       ...(goal === undefined ? {} : { goal }),
+      ...(certified ? { certified: true } : {}),
+      ...(history === undefined ? {} : { history }),
     }
     metrics.push(metric)
     byId.set(id, metric)

@@ -389,6 +389,25 @@ select.bi-input {
   overflow-wrap: anywhere;
 }
 
+.bi-metric__history {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.bi-metric__history summary {
+  cursor: pointer;
+  color: var(--text-soft);
+  font-weight: 500;
+}
+
+.bi-metric__history ul {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
 .bi-alerts {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));

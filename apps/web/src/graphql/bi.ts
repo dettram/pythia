@@ -58,6 +58,12 @@ export interface BiSourceInfo {
   freshness: string | null
 }
 
+export interface BiMetricHistoryEntry {
+  version: number
+  date: string
+  note: string
+}
+
 export interface BiMetricInfo {
   id: string
   label: string
@@ -71,6 +77,8 @@ export interface BiMetricInfo {
   dimensions: string[]
   freshness: string | null
   goal: BiGoal | null
+  certified: boolean
+  history: BiMetricHistoryEntry[]
 }
 
 export interface BiDimensionValue {
@@ -431,6 +439,12 @@ export const BI_CATALOG_QUERY: TypedDocumentNode<BiCatalogData> = gql`
         goal {
           target
           direction
+        }
+        certified
+        history {
+          version
+          date
+          note
         }
       }
       dimensions {

@@ -106,6 +106,17 @@ export const biTypeDefs = gql`
     freshness: String
     "Цель показателя для карточки metrics store; null — не задана."
     goal: BiGoal
+    "Показатель проверен владельцем и допущен к использованию."
+    certified: Boolean!
+    "История версий показателя: что изменилось и когда."
+    history: [BiMetricHistoryEntry!]!
+  }
+
+  "Запись истории версии показателя."
+  type BiMetricHistoryEntry {
+    version: Int!
+    date: String!
+    note: String!
   }
 
   "Цель показателя: направление и целевое значение."

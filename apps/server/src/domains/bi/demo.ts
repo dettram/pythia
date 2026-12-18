@@ -160,6 +160,14 @@ export function demoBiRegistry(databaseFile: string = DEMO_SALES_FILE): BiDefini
         dimensions: ALL_DIMENSIONS,
         version: 1,
         goal: { target: 7_000_000, direction: 'up' },
+        certified: true,
+        history: [
+          {
+            version: 1,
+            date: '2026-12-17',
+            note: 'Первый выпуск показателя: сумма продаж по всем регионам и каналам.',
+          },
+        ],
       },
       {
         id: 'sales.orders',

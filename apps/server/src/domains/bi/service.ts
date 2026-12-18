@@ -44,6 +44,7 @@ import type {
   BiFrame,
   BiGoal,
   BiMetricDefinition,
+  BiMetricHistoryEntry,
   BiPeriodInput,
   BiPulseCard,
   BiQueryInput,
@@ -220,6 +221,8 @@ export function biCatalogGraphQL(definition: BiDefinition): {
     dimensions: string[]
     freshness: string | null
     goal: BiGoal | null
+    certified: boolean
+    history: BiMetricHistoryEntry[]
   }>
   dimensions: Array<{
     id: string
@@ -259,6 +262,8 @@ export function biCatalogGraphQL(definition: BiDefinition): {
       dimensions: [...metric.dimensions],
       freshness: metric.freshness ?? null,
       goal: metric.goal == null ? null : { ...metric.goal },
+      certified: metric.certified === true,
+      history: (metric.history ?? []).map((entry) => ({ ...entry })),
     })),
     dimensions: definition.dimensions.map((dimension) => ({
       id: dimension.id,

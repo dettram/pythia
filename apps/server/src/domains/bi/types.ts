@@ -64,6 +64,12 @@ export interface BiRatioSpec {
   scale?: number
 }
 
+export interface BiMetricHistoryEntry {
+  version: number
+  date: string
+  note: string
+}
+
 export interface BiMetricDefinition {
   id: string
   label: string
@@ -84,6 +90,10 @@ export interface BiMetricDefinition {
   freshness?: string
   /** Необязательная цель показателя для карточек metrics store (B1). */
   goal?: BiGoal
+  /** Признак проверенного владельцем показателя — для каталога. */
+  certified?: boolean
+  /** История версий показателя: что изменилось и когда. */
+  history?: BiMetricHistoryEntry[]
 }
 
 /** Роли BI-контура (B2). */

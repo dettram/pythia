@@ -64,6 +64,7 @@ export function MetricCatalogPanel({ catalog }: { catalog: BiCatalog | null }) {
                       {goalTargetLabel(metric.goal.target, metric.goal.direction, metric.unit)}
                     </span>
                   )}
+                  {metric.certified && <span className="badge badge--ok">Сертифицировано</span>}
                 </div>
                 <p className="bi-metric__desc">{metric.description}</p>
                 <dl className="bi-metric__meta">
@@ -92,6 +93,18 @@ export function MetricCatalogPanel({ catalog }: { catalog: BiCatalog | null }) {
                     <dd>{dimensions || '—'}</dd>
                   </div>
                 </dl>
+                {metric.history.length > 0 && (
+                  <details className="bi-metric__history">
+                    <summary>История версий</summary>
+                    <ul>
+                      {metric.history.map((entry) => (
+                        <li key={`${entry.version}-${entry.date}`}>
+                          <strong>v{entry.version}</strong> · {entry.date} — {entry.note}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
               </article>
             )
           })}

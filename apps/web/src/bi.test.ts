@@ -80,6 +80,8 @@ const revenue: BiMetricInfo = {
   dimensions: ['region'],
   freshness: null,
   goal: null,
+  certified: false,
+  history: [],
 }
 
 const region: BiDimensionInfo = {

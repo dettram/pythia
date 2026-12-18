@@ -150,6 +150,8 @@ describe('платформа BI: схема и безопасность B0–B2'
     const fields = Object.keys(query?.getFields() ?? {})
     // `_service` — служебное поле Federation, не публичный контракт.
     expect(fields.filter((field) => field !== '_service').sort()).toEqual([
+      'biAlertRules',
+      'biAlertStatuses',
       'biAsk',
       'biAudit',
       'biAuthState',
@@ -169,14 +171,17 @@ describe('платформа BI: схема и безопасность B0–B2'
   it('мутации BI ограничены дашбордами, входом и владельцем; подписок нет', () => {
     const mutation = schema.getMutationType()
     expect(Object.keys(mutation?.getFields() ?? {}).sort()).toEqual([
+      'biCreateAlertRule',
       'biCreateDashboard',
       'biCreateUser',
       'biCreateWorkspace',
+      'biDeleteAlertRule',
       'biDeleteDashboard',
       'biLogin',
       'biLogout',
       'biSetUserRole',
       'biSetupOwner',
+      'biUpdateAlertRule',
       'biUpdateDashboard',
     ])
     expect(schema.getSubscriptionType() ?? null).toBeNull()

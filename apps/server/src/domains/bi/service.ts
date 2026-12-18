@@ -30,6 +30,9 @@ import { BiStore, BiStoreError } from './store.js'
 import { resolveBiPeriod } from './time.js'
 import type {
   BiActor,
+  BiAlertRule,
+  BiAlertRuleInput,
+  BiAlertStatus,
   BiAnswer,
   BiAsking,
   BiAuditRecord,
@@ -1130,6 +1133,64 @@ export class BiService {
     this.requireRole(actor, ['owner'])
     const clamped = Math.min(Math.max(Math.trunc(limit), 1), 500)
     return this.store.listAudit(actor.workspaceId, clamped)
+  }
+
+  // ---------- Алерты ----------
+
+  listAlertRules(actor: BiActor = LOCAL_OWNER): BiAlertRule[] {
+    return this.store.listAlertRules(actor.workspaceId)
+  }
+
+  createAlertRule(actor: BiActor, input: BiAlertRuleInput): BiAlertRule {
+    this.requireRole(actor, ['owner', 'analyst'], 'Алерты доступны аналитику и владельцу')
+    if (this.definition.metrics.find((metric) => metric.id === input.metric) == null) {
+      throw new BiStoreError('INVALID_INPUT', 'Показатель не найден в реестре', 'metric')
+    }
+    return this.store.createAlertRule(actor.workspaceId, input)
+  }
+
+  updateAlertRule(actor: BiActor, id: string, input: Partial<BiAlertRuleInput>): BiAlertRule {
+    this.requireRole(actor, ['owner', 'analyst'], 'Алерты доступны аналитику и владельцу')
+    if (
+      input.metric != null &&
+      this.definition.metrics.find((metric) => metric.id === input.metric) == null
+    ) {
+      throw new BiStoreError('INVALID_INPUT', 'Показатель не найден в реестре', 'metric')
+    }
+    const updated = this.store.updateAlertRule(id, actor.workspaceId, input)
+    if (updated === null) {
+      throw new BiStoreError('NOT_FOUND', 'Алерт не найден', 'id')
+    }
+    return updated
+  }
+
+  deleteAlertRule(actor: BiActor, id: string): boolean {
+    this.requireRole(actor, ['owner', 'analyst'], 'Алерты доступны аналитику и владельцу')
+    if (!this.store.deleteAlertRule(id, actor.workspaceId)) {
+      throw new BiStoreError('NOT_FOUND', 'Алерт не найден', 'id')
+    }
+    return true
+  }
+
+  alertStatuses(actor: BiActor = LOCAL_OWNER): BiAlertStatus[] {
+    const rules = this.store.listAlertRules(actor.workspaceId).filter((rule) => rule.enabled)
+    if (rules.length === 0) {
+      return []
+    }
+    const cards = this.pulse(null, actor)
+    return rules.map((rule) => {
+      const card = cards.find((entry) => entry.metric === rule.metric)
+      const progress = card?.goalProgressPct ?? null
+      return {
+        rule,
+        label:
+          card?.label ??
+          this.definition.metrics.find((metric) => metric.id === rule.metric)?.label ??
+          rule.metric,
+        progressPct: progress,
+        triggered: progress != null && card?.status === 'answer' && progress < rule.thresholdPct,
+      }
+    })
   }
 
   close(): void {

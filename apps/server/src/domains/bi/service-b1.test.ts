@@ -549,6 +549,36 @@ describe('BiService B1: дашборды, пульс и drill-down', () => {
     expect(service.deleteDashboard(LOCAL_OWNER, created.id)).toBe(false)
   })
 
+  it('правила алертов: CRUD, срабатывание и запрет наблюдателю', () => {
+    const { service } = fixture()
+    const owner = service.setupOwner('owner', 'secret-pass', 'Владелец')
+    const actor = service.resolveActor(owner.token)
+    const created = service.createAlertRule(actor, {
+      metric: 'sales.revenue',
+      thresholdPct: 90,
+      enabled: true,
+    })
+    expect(created.metric).toBe('sales.revenue')
+    expect(service.listAlertRules(actor).map((rule) => rule.id)).toContain(created.id)
+    expect(service.alertStatuses(actor)[0]?.triggered).toBe(true)
+
+    const updated = service.updateAlertRule(actor, created.id, { thresholdPct: 50 })
+    expect(updated.thresholdPct).toBe(50)
+    expect(service.alertStatuses(actor)[0]?.triggered).toBe(false)
+
+    const viewer = loginAs(service, owner.user, 'viewer', 'viewer')
+    expect(() =>
+      service.createAlertRule(viewer.actor, {
+        metric: 'sales.revenue',
+        thresholdPct: 90,
+        enabled: true,
+      }),
+    ).toThrow(BiForbiddenError)
+
+    expect(service.deleteAlertRule(actor, created.id)).toBe(true)
+    expect(service.listAlertRules(actor)).toHaveLength(0)
+  })
+
   it('пульс: карточки с изменением, целью и честным отказом без данных', () => {
     const { service } = fixture({ policies: true })
     const cards = service.pulse(null, LOCAL_OWNER)

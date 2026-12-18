@@ -20,6 +20,8 @@ import { dirname } from 'node:path'
 import Database from 'better-sqlite3'
 
 import type {
+  BiAlertRule,
+  BiAlertRuleInput,
   BiAuditRecord,
   BiAuthUser,
   BiDashboardDefinition,
@@ -42,6 +44,7 @@ export type BiStoreErrorCode =
   | 'LOGIN_TAKEN'
   | 'USER_NOT_FOUND'
   | 'DASHBOARD_EXISTS'
+  | 'NOT_FOUND'
 
 /** Ошибка метаданного хранилища BI: русский текст, машинный код и поле ввода. */
 export class BiStoreError extends Error {
@@ -169,6 +172,18 @@ CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
 CREATE INDEX IF NOT EXISTS idx_dashboards_workspace_updated
   ON dashboards(workspace_id, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS alert_rules (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  metric TEXT NOT NULL,
+  threshold_pct INTEGER NOT NULL CHECK(threshold_pct BETWEEN 0 AND 100),
+  enabled INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_alert_rules_workspace ON alert_rules(workspace_id, metric);
 CREATE INDEX IF NOT EXISTS idx_audit_workspace_created
   ON audit(workspace_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_workspace_id ON audit(workspace_id, id DESC);
@@ -213,6 +228,16 @@ interface DashboardRow {
   created_at: string
   updated_at: string
   created_by: string | null
+}
+
+interface AlertRuleRow {
+  id: string
+  workspace_id: string
+  metric: string
+  threshold_pct: number
+  enabled: number
+  created_at: string
+  updated_at: string
 }
 
 interface AuditRow {
@@ -1156,6 +1181,121 @@ export class BiStore {
       createdAt: row.created_at,
       updatedAt: row.updated_at,
       createdBy: row.created_by,
+    }
+  }
+
+  // ---------- Алерты ----------
+
+  listAlertRules(workspaceId: string): BiAlertRule[] {
+    const rows = this.all<AlertRuleRow>(
+      `SELECT id, workspace_id, metric, threshold_pct, enabled, created_at, updated_at
+       FROM alert_rules WHERE workspace_id = ? ORDER BY created_at ASC, id ASC`,
+      workspaceId,
+    )
+    return rows.map((row) => this.alertRuleFromRow(row))
+  }
+
+  createAlertRule(workspaceId: string, input: BiAlertRuleInput): BiAlertRule {
+    if (this.getWorkspace(workspaceId) === null) {
+      throw new BiStoreError('WORKSPACE_NOT_FOUND', 'Пространство не найдено', 'workspaceId')
+    }
+    const metric = typeof input.metric === 'string' ? input.metric.trim() : ''
+    if (metric.length === 0) {
+      throw new BiStoreError('INVALID_INPUT', 'Не задан показатель алерта', 'metric')
+    }
+    const thresholdPct = Number(input.thresholdPct)
+    if (!Number.isFinite(thresholdPct) || thresholdPct < 0 || thresholdPct > 100) {
+      throw new BiStoreError('INVALID_INPUT', 'Порог 0..100', 'thresholdPct')
+    }
+    const now = new Date().toISOString()
+    const id = randomUUID()
+    this.run(
+      `INSERT INTO alert_rules (id, workspace_id, metric, threshold_pct, enabled, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      id,
+      workspaceId,
+      metric,
+      Math.round(thresholdPct),
+      input.enabled === false ? 0 : 1,
+      now,
+      now,
+    )
+    return {
+      id,
+      workspaceId,
+      metric,
+      thresholdPct: Math.round(thresholdPct),
+      enabled: input.enabled !== false,
+      createdAt: now,
+      updatedAt: now,
+    }
+  }
+
+  updateAlertRule(
+    id: string,
+    workspaceId: string,
+    input: Partial<BiAlertRuleInput>,
+  ): BiAlertRule | null {
+    const current = this.getAlertRule(id, workspaceId)
+    if (current === null) {
+      return null
+    }
+    const metric =
+      typeof input.metric === 'string' && input.metric.trim().length > 0
+        ? input.metric.trim()
+        : current.metric
+    const rawThreshold =
+      input.thresholdPct === undefined ? current.thresholdPct : Number(input.thresholdPct)
+    if (!Number.isFinite(rawThreshold) || rawThreshold < 0 || rawThreshold > 100) {
+      throw new BiStoreError('INVALID_INPUT', 'Порог 0..100', 'thresholdPct')
+    }
+    const enabled = input.enabled === undefined ? current.enabled : input.enabled
+    const now = new Date().toISOString()
+    this.run(
+      `UPDATE alert_rules SET metric = ?, threshold_pct = ?, enabled = ?, updated_at = ?
+       WHERE id = ? AND workspace_id = ?`,
+      metric,
+      Math.round(rawThreshold),
+      enabled ? 1 : 0,
+      now,
+      id,
+      workspaceId,
+    )
+    return {
+      ...current,
+      metric,
+      thresholdPct: Math.round(rawThreshold),
+      enabled,
+      updatedAt: now,
+    }
+  }
+
+  getAlertRule(id: string, workspaceId: string): BiAlertRule | null {
+    const row = this.get<AlertRuleRow>(
+      `SELECT id, workspace_id, metric, threshold_pct, enabled, created_at, updated_at
+       FROM alert_rules WHERE id = ? AND workspace_id = ?`,
+      id,
+      workspaceId,
+    )
+    return row ? this.alertRuleFromRow(row) : null
+  }
+
+  deleteAlertRule(id: string, workspaceId: string): boolean {
+    return (
+      this.run('DELETE FROM alert_rules WHERE id = ? AND workspace_id = ?', id, workspaceId)
+        .changes > 0
+    )
+  }
+
+  private alertRuleFromRow(row: AlertRuleRow): BiAlertRule {
+    return {
+      id: row.id,
+      workspaceId: row.workspace_id,
+      metric: row.metric,
+      thresholdPct: row.threshold_pct,
+      enabled: row.enabled !== 0,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
     }
   }
 

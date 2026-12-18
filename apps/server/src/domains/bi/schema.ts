@@ -30,6 +30,10 @@ export const biTypeDefs = gql`
     biWorkspaces: [BiWorkspace!]!
     "Пользователи рабочего пространства (владелец); workspaceId по умолчанию — своё пространство."
     biUsers(workspaceId: ID): [BiUser!]!
+    "Правила алертов по целям текущего пространства."
+    biAlertRules: [BiAlertRule!]!
+    "Состояние включённых алертов: прогресс к цели и признак срабатывания."
+    biAlertStatuses: [BiAlertStatus!]!
   }
 
   type Mutation {
@@ -57,6 +61,12 @@ export const biTypeDefs = gql`
     biSetUserRole(userId: ID!, role: BiRole!): BiUser!
     "Создать рабочее пространство (владелец)."
     biCreateWorkspace(name: String!): BiWorkspace!
+    "Создать правило алерта (владелец/аналитик)."
+    biCreateAlertRule(input: BiAlertRuleInput!): BiAlertRule!
+    "Обновить правило алерта (владелец/аналитик)."
+    biUpdateAlertRule(id: ID!, input: BiAlertRuleInput!): BiAlertRule!
+    "Удалить правило алерта (владелец/аналитик)."
+    biDeleteAlertRule(id: ID!): Boolean!
   }
 
   "Каталог BI-реестра (metrics-as-code)."
@@ -372,6 +382,31 @@ export const biTypeDefs = gql`
     widgets: [BiWidget!]!
     createdAt: String!
     updatedAt: String!
+  }
+
+  "Правило алерта по прогрессу к цели."
+  type BiAlertRule {
+    id: ID!
+    workspaceId: ID!
+    metric: String!
+    thresholdPct: Int!
+    enabled: Boolean!
+    createdAt: String!
+    updatedAt: String!
+  }
+
+  input BiAlertRuleInput {
+    metric: String!
+    thresholdPct: Int!
+    enabled: Boolean = true
+  }
+
+  "Состояние алерта: правило, подпись показателя, прогресс и срабатывание."
+  type BiAlertStatus {
+    rule: BiAlertRule!
+    label: String!
+    progressPct: Float
+    triggered: Boolean!
   }
 
   "Колонка детальной выгрузки."

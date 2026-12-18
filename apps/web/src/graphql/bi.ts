@@ -528,6 +528,138 @@ export interface BiDashboardsData {
   biDashboards: BiDashboard[]
 }
 
+export interface BiAlertRule {
+  id: string
+  workspaceId: string
+  metric: string
+  thresholdPct: number
+  enabled: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface BiAlertRuleInput {
+  metric: string
+  thresholdPct: number
+  enabled: boolean
+}
+
+export interface BiAlertStatus {
+  rule: BiAlertRule
+  label: string
+  progressPct: number | null
+  triggered: boolean
+}
+
+export interface BiAlertRulesData {
+  biAlertRules: BiAlertRule[]
+}
+
+export interface BiAlertStatusesData {
+  biAlertStatuses: BiAlertStatus[]
+}
+
+export interface BiCreateAlertRuleData {
+  biCreateAlertRule: BiAlertRule
+}
+
+export interface BiCreateAlertRuleVariables {
+  input: BiAlertRuleInput
+}
+
+export interface BiUpdateAlertRuleData {
+  biUpdateAlertRule: BiAlertRule
+}
+
+export interface BiUpdateAlertRuleVariables {
+  id: string
+  input: BiAlertRuleInput
+}
+
+export interface BiDeleteAlertRuleData {
+  biDeleteAlertRule: boolean
+}
+
+export interface BiDeleteAlertRuleVariables {
+  id: string
+}
+
+export const BI_ALERT_RULES_QUERY: TypedDocumentNode<BiAlertRulesData> = gql`
+  query BiAlertRules {
+    biAlertRules {
+      id
+      workspaceId
+      metric
+      thresholdPct
+      enabled
+      createdAt
+      updatedAt
+    }
+  }
+`
+
+export const BI_ALERT_STATUSES_QUERY: TypedDocumentNode<BiAlertStatusesData> = gql`
+  query BiAlertStatuses {
+    biAlertStatuses {
+      rule {
+        id
+        workspaceId
+        metric
+        thresholdPct
+        enabled
+        createdAt
+        updatedAt
+      }
+      label
+      progressPct
+      triggered
+    }
+  }
+`
+
+export const BI_CREATE_ALERT_RULE_MUTATION: TypedDocumentNode<
+  BiCreateAlertRuleData,
+  BiCreateAlertRuleVariables
+> = gql`
+  mutation BiCreateAlertRule($input: BiAlertRuleInput!) {
+    biCreateAlertRule(input: $input) {
+      id
+      workspaceId
+      metric
+      thresholdPct
+      enabled
+      createdAt
+      updatedAt
+    }
+  }
+`
+
+export const BI_UPDATE_ALERT_RULE_MUTATION: TypedDocumentNode<
+  BiUpdateAlertRuleData,
+  BiUpdateAlertRuleVariables
+> = gql`
+  mutation BiUpdateAlertRule($id: ID!, $input: BiAlertRuleInput!) {
+    biUpdateAlertRule(id: $id, input: $input) {
+      id
+      workspaceId
+      metric
+      thresholdPct
+      enabled
+      createdAt
+      updatedAt
+    }
+  }
+`
+
+export const BI_DELETE_ALERT_RULE_MUTATION: TypedDocumentNode<
+  BiDeleteAlertRuleData,
+  BiDeleteAlertRuleVariables
+> = gql`
+  mutation BiDeleteAlertRule($id: ID!) {
+    biDeleteAlertRule(id: $id)
+  }
+`
+
 export const BI_DASHBOARDS_QUERY: TypedDocumentNode<BiDashboardsData> = gql`
   ${DASHBOARD_FIELDS}
   query BiDashboards {

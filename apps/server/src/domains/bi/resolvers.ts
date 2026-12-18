@@ -12,6 +12,8 @@ import { BiDashboardError } from './dashboard.js'
 import { BiStoreError } from './store.js'
 import type {
   BiActor,
+  BiAlertRule,
+  BiAlertStatus,
   BiAnswer,
   BiAsking,
   BiAuditRecord,
@@ -66,6 +68,12 @@ interface GqlDashboardInput {
   description?: string | null
   filters?: Array<{ dimension: string; values: string[] }> | null
   widgets: GqlWidgetInput[]
+}
+
+interface GqlAlertRuleInput {
+  metric: string
+  thresholdPct: number
+  enabled?: boolean | null
 }
 
 const PERIOD_FROM_GRAPHQL: Record<string, BiPeriodInput['kind']> = {
@@ -312,6 +320,52 @@ function querySpecForGraphQL(
     limit: query.limit ?? 5,
     action: (query.action ?? 'value').toUpperCase(),
     order: (query.order ?? 'desc').toUpperCase(),
+  }
+}
+
+function alertRuleForGraphQL(rule: BiAlertRule): {
+  id: string
+  workspaceId: string
+  metric: string
+  thresholdPct: number
+  enabled: boolean
+  createdAt: string
+  updatedAt: string
+} {
+  return {
+    id: rule.id,
+    workspaceId: rule.workspaceId,
+    metric: rule.metric,
+    thresholdPct: rule.thresholdPct,
+    enabled: rule.enabled,
+    createdAt: rule.createdAt,
+    updatedAt: rule.updatedAt,
+  }
+}
+
+function alertStatusForGraphQL(status: BiAlertStatus): {
+  rule: ReturnType<typeof alertRuleForGraphQL>
+  label: string
+  progressPct: number | null
+  triggered: boolean
+} {
+  return {
+    rule: alertRuleForGraphQL(status.rule),
+    label: status.label,
+    progressPct: status.progressPct,
+    triggered: status.triggered,
+  }
+}
+
+function alertInputFromGraphQL(input: GqlAlertRuleInput): {
+  metric: string
+  thresholdPct: number
+  enabled: boolean
+} {
+  return {
+    metric: input.metric,
+    thresholdPct: input.thresholdPct,
+    enabled: input.enabled !== false,
   }
 }
 
@@ -574,6 +628,12 @@ export const biResolvers = {
           .listUsers(actorFromContext(context), args.workspaceId ?? null)
           .map(userForGraphQL),
     ),
+    biAlertRules: guarded((_parent: unknown, _args: unknown, context?: BiResolverContext) =>
+      getBiService().listAlertRules(actorFromContext(context)).map(alertRuleForGraphQL),
+    ),
+    biAlertStatuses: guarded((_parent: unknown, _args: unknown, context?: BiResolverContext) =>
+      getBiService().alertStatuses(actorFromContext(context)).map(alertStatusForGraphQL),
+    ),
   },
   Mutation: {
     biCreateDashboard: guarded(
@@ -667,6 +727,33 @@ export const biResolvers = {
           .find((workspace) => workspace.id === created.id)
         return workspaceForGraphQL(found ?? { ...created, userCount: 0, dashboardCount: 0 })
       },
+    ),
+    biCreateAlertRule: guarded(
+      (_parent: unknown, args: { input: GqlAlertRuleInput }, context?: BiResolverContext) =>
+        alertRuleForGraphQL(
+          getBiService().createAlertRule(
+            actorFromContext(context),
+            alertInputFromGraphQL(args.input),
+          ),
+        ),
+    ),
+    biUpdateAlertRule: guarded(
+      (
+        _parent: unknown,
+        args: { id: string; input: GqlAlertRuleInput },
+        context?: BiResolverContext,
+      ) =>
+        alertRuleForGraphQL(
+          getBiService().updateAlertRule(
+            actorFromContext(context),
+            args.id,
+            alertInputFromGraphQL(args.input),
+          ),
+        ),
+    ),
+    biDeleteAlertRule: guarded(
+      (_parent: unknown, args: { id: string }, context?: BiResolverContext) =>
+        getBiService().deleteAlertRule(actorFromContext(context), args.id),
     ),
   },
 }

@@ -300,6 +300,29 @@ export interface BiDashboardDefinition {
   createdBy: string | null
 }
 
+export interface BiAlertRuleInput {
+  metric: string
+  thresholdPct: number
+  enabled: boolean
+}
+
+export interface BiAlertRule {
+  id: string
+  workspaceId: string
+  metric: string
+  thresholdPct: number
+  enabled: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface BiAlertStatus {
+  rule: BiAlertRule
+  label: string
+  progressPct: number | null
+  triggered: boolean
+}
+
 export interface BiDrillColumn {
   id: string
   label: string

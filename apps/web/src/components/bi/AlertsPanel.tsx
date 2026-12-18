@@ -1,73 +1,67 @@
-import { useQuery } from '@apollo/client/react'
-import { useMemo, useState } from 'react'
+import { useMutation, useQuery } from '@apollo/client/react'
+import { useMemo } from 'react'
 import { goalTargetLabel } from '../../bi'
-import { BI_PULSE_QUERY, type BiCatalog } from '../../graphql/bi'
+import {
+  BI_ALERT_RULES_QUERY,
+  BI_ALERT_STATUSES_QUERY,
+  BI_CREATE_ALERT_RULE_MUTATION,
+  BI_DELETE_ALERT_RULE_MUTATION,
+  BI_UPDATE_ALERT_RULE_MUTATION,
+  type BiAlertRule,
+  type BiCatalog,
+} from '../../graphql/bi'
 import { OracleEmpty } from '../OracleEmpty'
 import { OracleLoader } from '../OracleLoader'
 
-const ALERT_RULES_KEY = 'pythia.bi.alertRules'
-
-interface AlertRule {
-  metric: string
-  threshold: number
-  enabled: boolean
-}
-
-function readRules(): AlertRule[] {
-  if (typeof window === 'undefined') {
-    return []
-  }
-  try {
-    const parsed = JSON.parse(window.localStorage.getItem(ALERT_RULES_KEY) ?? '[]')
-    return Array.isArray(parsed)
-      ? parsed.filter(
-          (rule): rule is AlertRule =>
-            rule != null &&
-            typeof rule.metric === 'string' &&
-            typeof rule.threshold === 'number' &&
-            typeof rule.enabled === 'boolean',
-        )
-      : []
-  } catch {
-    return []
-  }
-}
-
-function writeRules(rules: readonly AlertRule[]): void {
-  try {
-    window.localStorage.setItem(ALERT_RULES_KEY, JSON.stringify(rules))
-  } catch {
-    // localStorage может быть недоступен — правила останутся в памяти
-  }
-}
-
-/** Первая версия алертов: порог прогресса к цели, состояние видно на экране. */
+/** Серверные алерты по целям: правило хранится в метабазе, состояние считается по пульсу. */
 export function AlertsPanel({ catalog }: { catalog: BiCatalog | null }) {
-  const [savedRules, setSavedRules] = useState<AlertRule[]>(readRules)
+  const rulesQuery = useQuery(BI_ALERT_RULES_QUERY)
+  const statusesQuery = useQuery(BI_ALERT_STATUSES_QUERY)
+  const [createRule, { loading: creating }] = useMutation(BI_CREATE_ALERT_RULE_MUTATION)
+  const [updateRule, { loading: updating }] = useMutation(BI_UPDATE_ALERT_RULE_MUTATION)
+  const [deleteRule, { loading: deleting }] = useMutation(BI_DELETE_ALERT_RULE_MUTATION)
   const goalMetrics = useMemo(
     () => (catalog?.metrics ?? []).filter((metric) => metric.goal != null),
     [catalog],
   )
-  const rules = useMemo(
-    () =>
-      goalMetrics.map(
-        (metric) =>
-          savedRules.find((rule) => rule.metric === metric.id) ?? {
-            metric: metric.id,
-            threshold: 90,
-            enabled: true,
-          },
-      ),
-    [goalMetrics, savedRules],
-  )
-  const { data, loading, error } = useQuery(BI_PULSE_QUERY, { variables: { period: null } })
-  const cards = data?.biPulse ?? []
-  const failure = error != null ? String(error) : null
+  const rules = rulesQuery.data?.biAlertRules ?? []
+  const statuses = statusesQuery.data?.biAlertStatuses ?? []
+  const failure =
+    rulesQuery.error != null
+      ? String(rulesQuery.error)
+      : statusesQuery.error != null
+        ? String(statusesQuery.error)
+        : null
 
-  const updateRule = (metric: string, patch: Partial<AlertRule>) => {
-    const next = rules.map((rule) => (rule.metric === metric ? { ...rule, ...patch } : rule))
-    setSavedRules(next)
-    writeRules(next)
+  const refresh = async () => {
+    await Promise.all([rulesQuery.refetch(), statusesQuery.refetch()])
+  }
+
+  const onCreate = async (metric: string) => {
+    await createRule({ variables: { input: { metric, thresholdPct: 90, enabled: true } } })
+    await refresh()
+  }
+
+  const onUpdate = async (
+    rule: BiAlertRule,
+    patch: { thresholdPct?: number; enabled?: boolean },
+  ) => {
+    await updateRule({
+      variables: {
+        id: rule.id,
+        input: {
+          metric: rule.metric,
+          thresholdPct: patch.thresholdPct ?? rule.thresholdPct,
+          enabled: patch.enabled ?? rule.enabled,
+        },
+      },
+    })
+    await refresh()
+  }
+
+  const onDelete = async (id: string) => {
+    await deleteRule({ variables: { id } })
+    await refresh()
   }
 
   if (catalog == null) {
@@ -83,10 +77,11 @@ export function AlertsPanel({ catalog }: { catalog: BiCatalog | null }) {
         <span className="panel__hint">порог прогресса к цели, %</span>
       </div>
       <p className="bi-note">
-        Правило срабатывает, когда прогресс к цели опускается ниже порога. Внешние уведомления —
-        следующий этап; сейчас состояние видно на экране.
+        Правила хранятся в метабазе BI. Срабатывание видно на экране; внешние уведомления —
+        следующий этап.
       </p>
-      {loading && data == null && <OracleLoader text="Проверяю цели…" />}
+      {rulesQuery.loading && rules.length === 0 && <OracleLoader text="Читаю правила…" />}
+      {statusesQuery.loading && statuses.length === 0 && <OracleLoader text="Проверяю цели…" />}
       {failure != null && <p className="state state--error">{failure}</p>}
       {goalMetrics.length === 0 ? (
         <OracleEmpty
@@ -97,13 +92,9 @@ export function AlertsPanel({ catalog }: { catalog: BiCatalog | null }) {
         <div className="bi-alerts">
           {goalMetrics.map((metric) => {
             const rule = rules.find((entry) => entry.metric === metric.id)
-            const card = cards.find((entry) => entry.metric === metric.id)
-            const progress = card?.goalProgressPct ?? null
-            const risk =
-              rule?.enabled === true &&
-              progress != null &&
-              card?.status === 'ANSWER' &&
-              progress < rule.threshold
+            const status = statuses.find((entry) => entry.rule.metric === metric.id)
+            const risk = status?.triggered === true
+            const progress = status?.progressPct ?? null
             return (
               <article key={metric.id} className={`bi-alert${risk ? ' bi-alert--risk' : ''}`}>
                 <div className="bi-alert__head">
@@ -119,31 +110,56 @@ export function AlertsPanel({ catalog }: { catalog: BiCatalog | null }) {
                     metric.unit,
                   )}
                 </p>
-                <div className="bi-alert__controls">
-                  <label className="bi-control bi-control--inline">
-                    <span>Порог, %</span>
-                    <input
-                      className="bi-input"
-                      type="number"
-                      min={0}
-                      max={100}
-                      value={rule?.threshold ?? 90}
-                      onChange={(event) =>
-                        updateRule(metric.id, {
-                          threshold: Math.max(0, Math.min(100, Number(event.target.value) || 0)),
-                        })
-                      }
-                    />
-                  </label>
-                  <label className="bi-control bi-control--check">
-                    <input
-                      type="checkbox"
-                      checked={rule?.enabled ?? true}
-                      onChange={(event) => updateRule(metric.id, { enabled: event.target.checked })}
-                    />
-                    <span>Включено</span>
-                  </label>
-                </div>
+                {rule == null ? (
+                  <button
+                    type="button"
+                    className="btn btn--ghost bi-btn-sm"
+                    onClick={() => void onCreate(metric.id)}
+                    disabled={creating}
+                  >
+                    {creating ? 'Создаю…' : 'Создать правило'}
+                  </button>
+                ) : (
+                  <div className="bi-alert__controls">
+                    <label className="bi-control bi-control--inline">
+                      <span>Порог, %</span>
+                      <input
+                        className="bi-input"
+                        type="number"
+                        min={0}
+                        max={100}
+                        key={`${rule.id}-${rule.thresholdPct}`}
+                        defaultValue={rule.thresholdPct}
+                        onBlur={(event) =>
+                          void onUpdate(rule, {
+                            thresholdPct: Math.max(
+                              0,
+                              Math.min(100, Number(event.target.value) || 0),
+                            ),
+                          })
+                        }
+                        disabled={updating}
+                      />
+                    </label>
+                    <label className="bi-control bi-control--check">
+                      <input
+                        type="checkbox"
+                        checked={rule.enabled}
+                        onChange={(event) => void onUpdate(rule, { enabled: event.target.checked })}
+                        disabled={updating}
+                      />
+                      <span>Включено</span>
+                    </label>
+                    <button
+                      type="button"
+                      className="btn btn--ghost bi-btn-sm"
+                      onClick={() => void onDelete(rule.id)}
+                      disabled={deleting}
+                    >
+                      {deleting ? 'Удаляю…' : 'Удалить'}
+                    </button>
+                  </div>
+                )}
               </article>
             )
           })}

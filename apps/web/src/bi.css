@@ -185,6 +185,144 @@ select.bi-input {
   min-width: 180px;
 }
 
+.bi-library {
+  margin-bottom: 14px;
+  border: 1px solid var(--hair);
+  border-radius: 14px;
+  background: var(--tile);
+  box-shadow: var(--lift);
+}
+
+.bi-library__summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 14px;
+  color: var(--text);
+  cursor: pointer;
+  list-style-position: inside;
+}
+
+.bi-library__summary:hover {
+  color: var(--text-max);
+}
+
+.bi-library__title {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.bi-library__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--well);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bi-library__search {
+  padding: 0 14px 10px;
+}
+
+.bi-library__search .bi-input {
+  max-width: 360px;
+}
+
+.bi-library__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: 8px;
+  padding: 0 14px 14px;
+}
+
+.bi-library__item {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+  border: 1px solid var(--hair);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.bi-library__item.is-active {
+  border-color: var(--acc);
+  box-shadow: 0 0 0 1px var(--acc) inset;
+}
+
+.bi-library__open {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bi-library__open:hover {
+  background: var(--well);
+}
+
+.bi-library__name {
+  color: var(--text-max);
+  font-size: 13.5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.bi-library__meta {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.bi-library__desc {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.bi-library__fav {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  width: 28px;
+  height: 28px;
+  margin: 7px 7px 0 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.bi-library__fav:hover,
+.bi-library__fav.is-on {
+  color: var(--warn);
+  background: var(--warn-soft);
+}
+
+.bi-library__empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 8px 2px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
 .bi-control--check {
   flex-direction: row;
   align-items: center;

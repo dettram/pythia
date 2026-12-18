@@ -26,6 +26,7 @@ import {
 } from '../../bi'
 import { describeError } from '../../errors'
 import { csvBlob, exportFileName, saveBlob } from '../../export'
+import { formatDateTime } from '../../format'
 import {
   BI_CREATE_DASHBOARD_MUTATION,
   BI_DASHBOARDS_QUERY,
@@ -54,6 +55,28 @@ export interface DashboardSectionProps {
   canEdit: boolean
 }
 
+const FAVORITE_DASHBOARDS_KEY = 'pythia.bi.favoriteDashboards'
+
+function readFavoriteDashboards(): string[] {
+  if (typeof window === 'undefined') {
+    return []
+  }
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(FAVORITE_DASHBOARDS_KEY) ?? '[]')
+    return Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+function writeFavoriteDashboards(ids: readonly string[]): void {
+  try {
+    window.localStorage.setItem(FAVORITE_DASHBOARDS_KEY, JSON.stringify(ids))
+  } catch {
+    // localStorage может быть недоступен — избранное останется в памяти
+  }
+}
+
 /**
  * Раздел «Дашборд»: список дашбордов и черновик, пульс показателей,
  * глобальные период и фильтры, сетка виджетов и конструктор «Добавить
@@ -80,6 +103,30 @@ export function DashboardSection({
   const [periodOption, setPeriodOption] = useState<PeriodOption>('default')
   const [compare, setCompare] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const [librarySearch, setLibrarySearch] = useState('')
+  const [favorites, setFavorites] = useState<string[]>(readFavoriteDashboards)
+  const favoriteSet = useMemo(() => new Set(favorites), [favorites])
+  const libraryDashboards = useMemo(() => {
+    const query = librarySearch.trim().toLowerCase()
+    return dashboards
+      .filter((dashboard) => {
+        if (query.length === 0) {
+          return true
+        }
+        return (
+          dashboard.title.toLowerCase().includes(query) ||
+          (dashboard.description ?? '').toLowerCase().includes(query)
+        )
+      })
+      .sort((left, right) => Number(favoriteSet.has(right.id)) - Number(favoriteSet.has(left.id)))
+  }, [dashboards, favoriteSet, librarySearch])
+  const toggleFavorite = (id: string) => {
+    setFavorites((current) => {
+      const next = current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id]
+      writeFavoriteDashboards(next)
+      return next
+    })
+  }
   const [filterDimId, setFilterDimId] = useState('')
   const [filterValue, setFilterValue] = useState('')
   const [metricId, setMetricId] = useState('')
@@ -511,6 +558,66 @@ export function DashboardSection({
           {exporting ? 'Готовлю…' : 'Экспорт CSV'}
         </button>
       </div>
+
+      {dashboards.length > 0 && (
+        <details className="bi-library">
+          <summary className="bi-library__summary">
+            <span className="bi-library__title">Библиотека дашбордов</span>
+            <span className="bi-library__count">{dashboards.length}</span>
+          </summary>
+          <div className="bi-library__search">
+            <input
+              className="bi-input"
+              type="search"
+              value={librarySearch}
+              onChange={(event) => setLibrarySearch(event.target.value)}
+              placeholder="Поиск дашборда"
+              aria-label="Поиск дашборда"
+            />
+          </div>
+          <div className="bi-library__list">
+            {libraryDashboards.length === 0 ? (
+              <p className="bi-library__empty">По запросу ничего не найдено.</p>
+            ) : (
+              libraryDashboards.map((dashboard) => {
+                const favorite = favoriteSet.has(dashboard.id)
+                return (
+                  <div
+                    key={dashboard.id}
+                    className={`bi-library__item${draft?.id === dashboard.id ? ' is-active' : ''}`}
+                  >
+                    <button
+                      type="button"
+                      className="bi-library__open"
+                      onClick={() => selectDashboard(dashboard.id)}
+                    >
+                      <span className="bi-library__name">{dashboard.title}</span>
+                      <span className="bi-library__meta">
+                        {dashboard.widgets.length} виджетов
+                        {dashboard.updatedAt.length > 0
+                          ? ` · ${formatDateTime(dashboard.updatedAt) ?? ''}`
+                          : ''}
+                      </span>
+                      <span className="bi-library__desc">
+                        {dashboard.description?.trim() || 'Без описания'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`bi-library__fav${favorite ? ' is-on' : ''}`}
+                      onClick={() => toggleFavorite(dashboard.id)}
+                      aria-pressed={favorite}
+                      aria-label={favorite ? 'Убрать из избранного' : 'Добавить в избранное'}
+                    >
+                      {favorite ? '★' : '☆'}
+                    </button>
+                  </div>
+                )
+              })
+            )}
+          </div>
+        </details>
+      )}
 
       {catalogLoading && catalog == null && <OracleLoader text="Загружаю каталог…" />}
       {catalogFailure != null && (

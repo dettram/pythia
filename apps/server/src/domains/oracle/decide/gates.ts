@@ -1087,7 +1087,7 @@ export function passGates(decided: Decided): GateResult {
     // («обе инфляции»); посторонний кандидат («Температура воздуха» при
     // инфляции) вариантом не считается.
     const twinKeys = labelKeysOf(descriptor.label)
-    const candidates = decided.metric.probabilities
+    const rivalTwins = decided.metric.probabilities
       .filter((variant) => variant.id !== decided.metric.choice && variant.id !== NOT_MENTIONED)
       .filter((variant) => {
         const other = findMetric(variant.id)
@@ -1107,15 +1107,15 @@ export function passGates(decided: Decided): GateResult {
         return false
       })
       .slice(0, 2)
-    const alternatives = (
-      candidates.length > 0
-        ? candidates
+    const rivalVariants =
+      rivalTwins.length > 0
+        ? rivalTwins
         : decided.metric.probabilities
             .filter(
               (variant) => variant.id !== decided.metric.choice && variant.id !== NOT_MENTIONED,
             )
-            .slice(0, 2)
-    ).map((variant) => {
+            .slice(0, 1)
+    const rivalAlternatives = rivalVariants.map((variant) => {
       const other = findMetric(variant.id)
       return {
         axis: 'metric' as const,
@@ -1123,6 +1123,14 @@ export function passGates(decided: Decided): GateResult {
         frame: decided.frameForMetric(variant.id) as Frame,
       }
     })
+    // Первым вариантом — сам победитель: иначе на «население или продолжительность
+    // жизни?» чипом нельзя было выбрать «население» и приходилось соглашаться
+    // с соперником. Причина уточнения при этом по-прежнему называет соперника.
+    const winnerFrame = frame ?? (decided.frameForMetric(descriptor.id) as Frame)
+    const alternatives = [
+      { axis: 'metric' as const, label: descriptor.label, frame: winnerFrame },
+      ...rivalAlternatives,
+    ]
     // Победитель объясняет вопрос словами, которых нет у соперника
     // («в генерации» — доля топлива, не возобновляемая энергетика) —
     // ничья снимается в его пользу (девятый круг). Доменные слова
@@ -1156,18 +1164,28 @@ export function passGates(decided: Decided): GateResult {
     // (девятый круг): «ВВП — уровень или рост?», «инфляция — по Евростату
     // за месяц или годовая по Всемирному банку?»; без специальной фразы —
     // «это про „A“ или про „B“?».
-    const rivalMetrics = alternatives.map((alternative) => alternative.frame.metric)
+    const rivalMetrics = rivalAlternatives.map((alternative) => alternative.frame.metric)
     const twinPhrases: Record<string, string> = {
       'eurostat.gdp_growth|macro.gdp': 'ВВП — уровень или рост?',
       'eurostat.inflation|macro.inflation':
         'инфляция — по Евростату за месяц или годовая по Всемирному банку?',
     }
-    const twinPhrase = rivalMetrics.includes('eurostat.gdp_growth')
+    const hasGdpTwin =
+      descriptor.id === 'eurostat.gdp_growth' ||
+      descriptor.id === 'macro.gdp' ||
+      rivalMetrics.includes('eurostat.gdp_growth') ||
+      rivalMetrics.includes('macro.gdp')
+    const hasInflationTwin =
+      descriptor.id === 'eurostat.inflation' ||
+      descriptor.id === 'macro.inflation' ||
+      rivalMetrics.includes('eurostat.inflation') ||
+      rivalMetrics.includes('macro.inflation')
+    const twinPhrase = hasGdpTwin
       ? twinPhrases['eurostat.gdp_growth|macro.gdp']
-      : rivalMetrics.includes('eurostat.inflation')
+      : hasInflationTwin
         ? twinPhrases['eurostat.inflation|macro.inflation']
         : null
-    const rivalLabel = alternatives[0]?.label ?? ''
+    const rivalLabel = rivalAlternatives[0]?.label ?? ''
     const reasonText =
       twinPhrase ??
       (rivalLabel.length > 0

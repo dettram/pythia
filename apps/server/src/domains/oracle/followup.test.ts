@@ -75,6 +75,13 @@ describe('follow-up: чистые уточнения', () => {
     expect(understood.some((part) => part.includes('сейчас'))).toBe(true)
     expect(understood).toContain('последнее значение')
   })
+
+  it('«Понято» считает окно периода по поясу города — как в ответе', () => {
+    const frame: Frame = { ...weather(), period: { kind: 'lastDays', days: 30 } }
+    // 23:55 UTC 18 декабря — в Минске (UTC+3) уже 19 декабря: окно 20 ноя–19 дек.
+    const understood = followUpUnderstood(frame, Date.parse('2026-12-18T23:55:00.000Z'))
+    expect(understood.some((part) => part.includes('20 ноя–19 дек'))).toBe(true)
+  })
 })
 
 describe('follow-up: не угадывает чужие вопросы', () => {

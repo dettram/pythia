@@ -44,7 +44,7 @@ export function FxScreen({ initialSearch = '' }: { initialSearch?: string }) {
     [currency, search, page],
   )
 
-  const { loading, error, data } = useQuery(FX_SCREEN_QUERY, {
+  const { loading, error, data, refetch } = useQuery(FX_SCREEN_QUERY, {
     variables,
     notifyOnNetworkStatusChange: true,
   })
@@ -164,6 +164,7 @@ export function FxScreen({ initialSearch = '' }: { initialSearch?: string }) {
           day: entry.day,
           value: entry.rate,
         }))}
+        loading={trend.loading}
       />
 
       <div className="toolbar">
@@ -205,15 +206,20 @@ export function FxScreen({ initialSearch = '' }: { initialSearch?: string }) {
       </div>
 
       {failure && (
-        <p className="state state--error" title={failure.detail}>
-          {failure.title}
-        </p>
+        <div className="errorbox">
+          <p className="state state--error" role="alert" title={failure.detail}>
+            {failure.title}
+          </p>
+          <button type="button" className="btn btn--ghost" onClick={() => void refetch()}>
+            Повторить
+          </button>
+        </div>
       )}
       {loading && !data && <OracleLoader />}
       {data && history.length === 0 && (
         <OracleEmpty
           title="Котировок нет"
-          hint="Выберите другую валюту или ослабьте поиск — выходные и праздники ЕЦБ пропускает."
+          hint="Выберите другую валюту — в выходные и праздники ЕЦБ котировок не публикует."
         />
       )}
 

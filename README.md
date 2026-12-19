@@ -22,7 +22,7 @@
 <details>
 <summary><strong>English</strong></summary>
 
-Pythia is a data oracle: a GraphQL Federation gateway over seven subgraphs, fed by a scheduler-driven collector from 17 open data sources (≈3.1 million rows in SQLite), and a deterministic question-answering engine (Femida) that maps a free-form Russian question to a typed frame and computes a number with an explanation. The UI is in Russian; the code, docs and GraphQL API are language-neutral.
+Pythia is a data oracle: a GraphQL Federation gateway over eight subgraphs, fed by a scheduler-driven collector from 17 open data sources (≈3.1 million rows in SQLite), and a deterministic question-answering engine (Femida) that maps a free-form Russian question to a typed frame and computes a number with an explanation. The UI is in Russian; the code, docs and GraphQL API are language-neutral.
 
 </details>
 
@@ -67,6 +67,7 @@ docker compose up -d --build
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Спросить**                   | Вопрос живой речи → число с единицей, пояснением, источником и кнопкой «Показать данные». Follow-up («а за месяц?», «а в Варшаве?», «а в среднем?») уточняет прошлую рамку; ответ можно скопировать ссылкой с OG-карточкой, «Ответ неверный» открывает короткую форму.                                                                                                                                                                                                                                                                                                                                   |
 | **Что я умею**                 | Проверенные примеры по доменам из `oracleCatalog.examples`: каждый пример закреплён тестом «решатель отвечает»; клик подставляет вопрос.                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| **О Pythia**                   | Лендинг `#welcome` — обещание, вопрос, 6 примеров, «Что я умею», живые числа самопроверки `oracleHealth` и сводка источников; страницы доверия `#about/sources`, `#about/honesty`, `#about/limits`: 17 источников с лицензиями и свежестью, как считается честность, что оракул не умеет.                                                                                                                                                                                                                                                                                                                |
 | **17 источников без ключей**   | Погода, воздух, прогноз, лента Hacker News, Википедия, землетрясения, энергосеть, курсы, макро- и евростатистика, космическая погода, праздники, велопрокат, спорт, новости, петиции.                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | **Наблюдения оракула**         | Рекорды, изменения и экстремумы по собранным данным — одним запросом к шести подграфам; архив по дням.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | **BI-контур (B0–B3)**          | Реестр metrics-as-code (JSON), read-only коннекторы CSV/SQLite/REST-кэш, `biAsk` словами и `biQuery` по структурной рамке → параметризованный SQL, число и provenance или честный отказ. Экран «Аналитика»: пульс, дашборды с фильтрами и конструктором, drill-down с CSV/JSON, роли owner/analyst/viewer с RLS/CLS, аудит, read-only SQL-консоль (по флагу); пилот на открытых данных OWID + World Bank; MCP-сервер для агентов (`pnpm bi:mcp`: `bi_catalog`/`bi_ask`/`bi_query`/`bi_pulse`), проверка реестра `pnpm bi:check`. Демо: `pnpm bi:demo`, пилот: `pnpm bi:pilot`, [docs/BI.md](docs/BI.md). |
@@ -130,11 +131,11 @@ query {
 
 ```
 apps/server/src/
-  entries/        точки входа восьми процессов: gateway, core, weather, hn, wiki, geo, energy, finance
+  entries/        точки входа девяти процессов: gateway, core, weather, hn, wiki, geo, energy, finance, bi
   domains/        доменные модули: схема + резолверы + описатели показателей
   collector/      адаптеры источников, retry, размыкатель, тикер
   gateway/        кэш ответов, лимиты, допуск, метрики, трассировка
-apps/web/         React + Apollo Client (Vite): четыре вкладки и экраны источников
+apps/web/         React + Apollo Client (Vite): пять разделов шапки и экраны источников
 packages/femida/  контракт движка: рамка, периоды, описатель показателя
 brand/            знак «Тета»: SVG, PNG, снимки экранов
 scripts/          smoke-проверки, бенчмарк, демо устойчивости, снимки экранов

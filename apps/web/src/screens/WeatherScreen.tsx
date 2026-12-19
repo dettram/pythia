@@ -85,7 +85,7 @@ export function WeatherScreen() {
     [location, order, page],
   )
 
-  const { loading, error, data } = useQuery(WEATHER_SCREEN_QUERY, {
+  const { loading, error, data, refetch } = useQuery(WEATHER_SCREEN_QUERY, {
     variables,
     notifyOnNetworkStatusChange: true,
   })
@@ -174,6 +174,7 @@ export function WeatherScreen() {
           day: entry.day,
           value: entry.avgTemperature,
         }))}
+        loading={trend.loading}
       />
 
       <div className="toolbar">
@@ -223,9 +224,14 @@ export function WeatherScreen() {
       </div>
 
       {failure && (
-        <p className="state state--error" title={failure.detail}>
-          {failure.title}
-        </p>
+        <div className="errorbox">
+          <p className="state state--error" role="alert" title={failure.detail}>
+            {failure.title}
+          </p>
+          <button type="button" className="btn btn--ghost" onClick={() => void refetch()}>
+            Повторить
+          </button>
+        </div>
       )}
       {loading && !data && <OracleLoader />}
       {data && observations.length === 0 && (
@@ -235,7 +241,7 @@ export function WeatherScreen() {
       {data && observations.length > 0 && (
         <div className="wtable">
           <div className="wtable__head">
-            <span>Дата (местное время)</span>
+            <span>Час (местное время)</span>
             <span className="wnum">Температура</span>
             <span className="wnum">Влажность</span>
             <span className="wnum">Осадки</span>
@@ -248,9 +254,15 @@ export function WeatherScreen() {
               <span className={`${temperatureClass(entry.temperature)} wnum`}>
                 {formatTemperature(entry.temperature)}
               </span>
-              <span className="wnum">{formatFraction(entry.humidity, 0)} %</span>
-              <span className="wnum">{formatFraction(entry.precipitation, 1)} мм</span>
-              <span className="wnum">{formatFraction(entry.windSpeed, 1)} м/с</span>
+              <span className="wnum">
+                {entry.humidity == null ? '—' : `${formatFraction(entry.humidity, 0)} %`}
+              </span>
+              <span className="wnum">
+                {entry.precipitation == null ? '—' : `${formatFraction(entry.precipitation, 1)} мм`}
+              </span>
+              <span className="wnum">
+                {entry.windSpeed == null ? '—' : `${formatFraction(entry.windSpeed, 1)} м/с`}
+              </span>
               <span className="wloc">{locationLabel(entry.location.name)}</span>
             </div>
           ))}

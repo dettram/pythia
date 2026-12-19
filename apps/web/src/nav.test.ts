@@ -31,6 +31,14 @@ describe('parseHash', () => {
     expect(route.source).toBe(SOURCES[0]?.id)
     expect(route.params.toString()).toBe('')
   })
+
+  it('лендинг и страницы доверия — отдельные маршруты вне вкладок', () => {
+    expect(parseHash('#welcome')).toMatchObject({ primary: 'welcome', source: null })
+    expect(parseHash('#about')).toMatchObject({ primary: 'about', topic: 'sources' })
+    expect(parseHash('#about/honesty')).toMatchObject({ primary: 'about', topic: 'honesty' })
+    expect(parseHash('#about/limits')).toMatchObject({ primary: 'about', topic: 'limits' })
+    expect(parseHash('#about/неизвестно')).toMatchObject({ primary: 'about', topic: 'sources' })
+  })
 })
 
 describe('routeToHash', () => {
@@ -44,6 +52,8 @@ describe('routeToHash', () => {
     expect(routeToHash(parseHash('#ask'))).toBe('#ask')
     expect(routeToHash(parseHash('#analytics'))).toBe('#analytics')
     expect(routeToHash(parseHash('#monitor'))).toBe('#monitor')
+    expect(routeToHash(parseHash('#welcome'))).toBe('#welcome')
+    expect(routeToHash(parseHash('#about/honesty'))).toBe('#about/honesty')
     expect(routeToHash(parseHash('#stories'))).toBe('#source/hn')
   })
 

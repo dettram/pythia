@@ -78,7 +78,7 @@ export function EnergyScreen() {
     [index, order, page],
   )
 
-  const { loading, error, data } = useQuery(ENERGY_SCREEN_QUERY, {
+  const { loading, error, data, refetch } = useQuery(ENERGY_SCREEN_QUERY, {
     variables,
     notifyOnNetworkStatusChange: true,
   })
@@ -127,8 +127,8 @@ export function EnergyScreen() {
         <h2 className="screen__title">Энергия · углеродоёмкость</h2>
         <p className="screen__hint">
           {stats
-            ? `${formatCount(stats.intervals, ['интервал', 'интервала', 'интервалов'])} за 7 дней · Национальная энергосеть Великобритании · гСО₂/кВт·ч`
-            : 'Национальная энергосеть Великобритании · гСО₂/кВт·ч'}
+            ? `${formatCount(stats.intervals, ['интервал', 'интервала', 'интервалов'])} за 7 дней · Национальная энергосеть Великобритании · гCO₂/кВт·ч`
+            : 'Национальная энергосеть Великобритании · гCO₂/кВт·ч'}
         </p>
       </header>
 
@@ -137,6 +137,7 @@ export function EnergyScreen() {
           <MetricCard
             label={['Сейчас,', 'факт']}
             value={current?.actual == null ? '—' : numberFormat.format(current.actual)}
+            unit="гCO₂/кВт·ч"
             note={
               current?.forecast == null
                 ? undefined
@@ -144,33 +145,42 @@ export function EnergyScreen() {
             }
           />
           <MetricCard
-            label={['Ближайшее', 'чистое время']}
+            label={['Прогноз в', 'чистое время']}
             value={cleanSlot?.forecast == null ? '—' : numberFormat.format(cleanSlot.forecast)}
+            unit="гCO₂/кВт·ч"
             note={cleanClock ? `${cleanStamp} UTC` : undefined}
           />
-          <MetricCard label={['Средняя,', 'факт']} value={formatFraction(stats.avgActual, 0)} />
+          <MetricCard
+            label={['Средняя,', 'факт']}
+            value={formatFraction(stats.avgActual, 0)}
+            unit="гCO₂/кВт·ч"
+          />
           <MetricCard
             label={['Средняя,', 'прогноз']}
             value={formatFraction(stats.avgForecast, 0)}
+            unit="гCO₂/кВт·ч"
           />
           <MetricCard
             label={['Максимум', 'за 7 дней']}
             value={stats.maxActual == null ? '—' : numberFormat.format(stats.maxActual)}
+            unit="гCO₂/кВт·ч"
           />
           <MetricCard
             label={['Минимум', 'за 7 дней']}
             value={stats.minActual == null ? '—' : numberFormat.format(stats.minActual)}
+            unit="гCO₂/кВт·ч"
           />
         </div>
       )}
 
       <TrendStrip
         label="Углеродоёмкость за день"
-        unit="гСО₂/кВт·ч"
+        unit="гCO₂/кВт·ч"
         points={(trend.data?.carbonDays ?? []).map((entry) => ({
           day: entry.day,
           value: entry.avgActual,
         }))}
+        loading={trend.loading}
       />
 
       {stats && stats.fuelMix.length > 0 && (
@@ -246,9 +256,14 @@ export function EnergyScreen() {
       </div>
 
       {failure && (
-        <p className="state state--error" title={failure.detail}>
-          {failure.title}
-        </p>
+        <div className="errorbox">
+          <p className="state state--error" role="alert" title={failure.detail}>
+            {failure.title}
+          </p>
+          <button type="button" className="btn btn--ghost" onClick={() => void refetch()}>
+            Повторить
+          </button>
+        </div>
       )}
       {loading && !data && <OracleLoader />}
       {data && intervals.length === 0 && (

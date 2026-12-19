@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react'
 import { ThetaMark } from '../components/Brand'
 import { InsightsPanel } from '../components/InsightsPanel'
 import { MetricCard } from '../components/MetricCard'
-import { OracleEmpty } from '../components/OracleEmpty'
 import { OracleLoader } from '../components/OracleLoader'
 import { RunsPanel } from '../components/RunsPanel'
 import { describeError } from '../errors'
@@ -89,28 +88,44 @@ export function HomeScreen() {
             : 'Pythia сама собирает данные из открытых источников и отвечает на вопросы через GraphQL. Ничего не нужно настраивать.'}
         </p>
         <p className="hero__caption">
-          {loading
-            ? 'Оракул подсчитывает записи…'
-            : latestRun
-              ? `Последний сбор · ${formatDateTime(latestRun)}`
-              : 'Сбор ещё не запускался'}
+          {error
+            ? 'Сводка источников сейчас недоступна'
+            : loading
+              ? 'Оракул подсчитывает записи…'
+              : latestRun
+                ? `Последний сбор · ${formatDateTime(latestRun)}`
+                : 'Сбор ещё не запускался'}
+        </p>
+        <p className="hero__caption">
+          <a className="source-link" href="#welcome">
+            Что умеет Pythia и как считается честность →
+          </a>
         </p>
       </section>
 
       {error && (
-        <OracleEmpty
-          title="Оракул молчит"
-          hint={describeError(error).title}
-          detail={describeError(error).detail}
-        />
+        <div className="errorbox">
+          <p className="state state--error" role="alert" title={describeError(error).detail}>
+            Оракул молчит: {describeError(error).title}
+          </p>
+          <button type="button" className="btn btn--ghost" onClick={() => void refetch()}>
+            Повторить
+          </button>
+        </div>
       )}
 
       <section className="cards" aria-label="Сводка">
-        <MetricCard label="Записи в хранилище" value={numberFormat.format(totalRecords)} />
-        <MetricCard label="Открытые источники" value={numberFormat.format(sources.length)} />
+        <MetricCard
+          label="Записи в хранилище"
+          value={data != null ? numberFormat.format(totalRecords) : '—'}
+        />
+        <MetricCard
+          label="Открытые источники"
+          value={data != null ? numberFormat.format(sources.length) : '—'}
+        />
         <MetricCard
           label="Источники собраны без ошибок"
-          value={ratioText(collected, sources.length)}
+          value={data != null ? ratioText(collected, sources.length) : '—'}
         />
       </section>
 

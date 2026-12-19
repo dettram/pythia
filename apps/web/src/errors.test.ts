@@ -37,7 +37,9 @@ describe('describeError: перегрузка шлюза', () => {
 describe('describeError: прежние категории не сломаны', () => {
   it('ошибка схемы остаётся графовой, не перегрузкой', () => {
     const described = describeError(new Error('Cannot query field "nope" on type "Query".'))
-    expect(described.title).toBe('Запрос не выполнился. Схема изменилась или запрос ошибочен.')
+    expect(described.title).toBe(
+      'Запрос не выполнился. Повторите попытку; если не поможет — обновите страницу.',
+    )
   })
 
   it('проблема сети остаётся сетевой', () => {
@@ -54,7 +56,7 @@ describe('describeError: прежние категории не сломаны',
 
   it('всё остальное — общий случай, деталь сохраняется для подсказки', () => {
     const described = describeError(new Error('странная ошибка'))
-    expect(described.title).toBe('Что-то пошло не так.')
+    expect(described.title).toBe('Не удалось выполнить запрос. Повторите ещё раз.')
     expect(described.detail).toBe('странная ошибка')
   })
 })

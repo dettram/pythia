@@ -172,8 +172,12 @@ describe('BiService B2: локальный владелец, вход и рол�
     const dashboards = service.listDashboards(LOCAL_OWNER)
     expect(dashboards.length).toBe(1)
     expect(dashboards[0]?.id).toBe('default')
-    expect(dashboards[0]?.widgets.length).toBeGreaterThan(0)
-    expect(dashboards[0]?.widgets.some((widget) => widget.kind === 'pie')).toBe(true)
+    const widgets = dashboards[0]?.widgets ?? []
+    expect(widgets.length).toBeGreaterThan(0)
+    // Стартовая сетка сбалансирована по строкам 2×N: две карточки, столбцы и
+    // круговая (самое компактное измерение — «Канал»), затем таблица.
+    expect(widgets.map((widget) => widget.kind)).toEqual(['kpi', 'kpi', 'bar', 'pie', 'table'])
+    expect(widgets[3]?.query.groupBy).toBe('channel')
   })
 
   it('создаёт первого владельца один раз, затем требует вход', () => {
@@ -421,7 +425,7 @@ describe('BiService B2: RLS/CLS-политики', () => {
     const regionIndex = drill.columns.findIndex((column) => column.id === 'region')
     expect(regionIndex).toBeGreaterThanOrEqual(0)
     expect(drill.rows.length).toBeGreaterThan(0)
-    expect(new Set(drill.rows.map((row) => row[regionIndex]))).toEqual(new Set(['moscow']))
+    expect(new Set(drill.rows.map((row) => row[regionIndex]))).toEqual(new Set(['Москва']))
   })
 
   it('скрытые колонки закрывают показатель, детализацию и SQL для роли', () => {
@@ -646,7 +650,7 @@ describe('BiService B1: дашборды, пульс и drill-down', () => {
     expect(limited.provenance.sql).not.toContain('moscow')
     expect(limited.provenance.params).toContain('moscow')
     const regionIndex = limited.columns.findIndex((column) => column.id === 'region')
-    expect(limited.rows.every((row) => row[regionIndex] === 'moscow')).toBe(true)
+    expect(limited.rows.every((row) => row[regionIndex] === 'Москва')).toBe(true)
 
     const bad = service.drill({ ...input, metric: 'nope' }, LOCAL_OWNER, 10)
     expect(bad.status).toBe('unknown')

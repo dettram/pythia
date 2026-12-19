@@ -596,18 +596,21 @@ export const askSections: readonly AskSection[] = [
       }
       return {
         total: data.energyRows.total,
-        rows: data.energyRows.items.map((row) => ({
-          key: `energy-${row.id}`,
-          title: `${formatLocationTime(row.intervalFrom) ?? row.intervalFrom} UTC`,
-          meta: [
-            `факт ${formatFraction(row.actual, 0)}`,
-            `прогноз ${formatFraction(row.forecast, 0)} гСО₂/кВт·ч`,
-            carbonIndexLabel(row.index),
-          ]
-            .filter((part): part is string => part != null)
-            .join(' · '),
-          href: sourceHash('energy'),
-        })),
+        rows: data.energyRows.items.map((row) => {
+          const time = formatLocationTime(row.intervalFrom)
+          return {
+            key: `energy-${row.id}`,
+            title: time != null ? `${time} UTC` : '—',
+            meta: [
+              `факт ${formatFraction(row.actual, 0)}`,
+              `прогноз ${formatFraction(row.forecast, 0)} гCO₂/кВт·ч`,
+              carbonIndexLabel(row.index),
+            ]
+              .filter((part): part is string => part != null)
+              .join(' · '),
+            href: sourceHash('energy'),
+          }
+        }),
       }
     },
   },

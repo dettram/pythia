@@ -53,7 +53,7 @@ export function WidgetCard({
       } satisfies MergeQueryOptions),
     [widget.query, periodOverride, globalFilters, metric],
   )
-  const { data, loading, error } = useQuery(BI_QUERY_QUERY, {
+  const { data, loading, error, refetch } = useQuery(BI_QUERY_QUERY, {
     variables: { input },
   })
   const answer = data?.biQuery ?? null
@@ -134,9 +134,18 @@ export function WidgetCard({
           </p>
         )}
         {failure != null && (
-          <p className="state state--error" role="alert" title={failure.detail}>
-            {failure.title}
-          </p>
+          <div className="bi-errorbox">
+            <p className="state state--error" role="alert" title={failure.detail}>
+              {failure.title}
+            </p>
+            <button
+              type="button"
+              className="btn btn--ghost bi-btn-sm"
+              onClick={() => void refetch()}
+            >
+              Повторить
+            </button>
+          </div>
         )}
         {answer != null && (
           <AnswerBody
@@ -186,7 +195,6 @@ function AnswerBody({
       <div className="bi-kpi">
         <p className="bi-kpi__value" title={answer.detail}>
           {answer.value ?? '—'}
-          {answer.unit != null && <span className="bi-kpi__unit"> {answer.unit}</span>}
         </p>
         {goalLine != null && <p className="bi-kpi__goal">{goalLine}</p>}
         {compareText != null && <p className="bi-kpi__compare">{compareText}</p>}

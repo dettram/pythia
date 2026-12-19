@@ -4,13 +4,13 @@ import { MetricCard } from '../components/MetricCard'
 import { OracleEmpty } from '../components/OracleEmpty'
 import { OracleLoader } from '../components/OracleLoader'
 import { describeError } from '../errors'
-import { formatCompact, formatFraction, numberFormat } from '../format'
-import { dbStatusLabel } from '../labels'
+import { formatCompact, formatCount, formatFraction, numberFormat } from '../format'
+import { dbStatusLabel, operationLabel, subgraphLabel } from '../labels'
 import { GATEWAY_MONITORING_QUERY, LIVE_CONTEXT } from '../graphql/queries'
 
 const SUBGRAPH_STATUS: Record<string, { label: string; tone: string }> = {
   ok: { label: 'в порядке', tone: 'ok' },
-  degraded: { label: 'деградация', tone: 'warn' },
+  degraded: { label: 'с перебоями', tone: 'warn' },
   unhealthy: { label: 'сбой', tone: 'danger' },
   unreachable: { label: 'недоступна', tone: 'danger' },
   unknown: { label: 'неизвестно', tone: 'muted' },
@@ -56,21 +56,21 @@ export function MonitorScreen() {
       <header className="screen__header">
         <h2 className="screen__title">Мониторинг</h2>
         <p className="screen__hint">
-          Шлюз, подграфы и трейсы сквозь граф
+          Шлюз, службы и запросы
           {updatedAt ? ` · обновлено ${updatedAt}` : ''}
           {gateway ? ` · лимит ${gateway.rateLimit.limitRps} запросов/с` : ''}
         </p>
       </header>
 
       {failure && (
-        <p className="state state--error" title={failure.detail}>
+        <p className="state state--error" role="alert" title={failure.detail}>
           {failure.title}
         </p>
       )}
       {!data && !failure && <OracleLoader text="Собираю показания…" />}
       {data && !monitoring && (
         <OracleEmpty
-          title="Метрики шлюза недоступны"
+          title="Показатели шлюза недоступны"
           hint="Опрос продолжается — покажу сводку, как только шлюз ответит."
         />
       )}
@@ -99,7 +99,7 @@ export function MonitorScreen() {
       {monitoring && (
         <div className="wtable">
           <div className="wtable__head wtable__head--subgraphs">
-            <span>Подграфа</span>
+            <span>Служба</span>
             <span>Статус</span>
             <span>Отклик</span>
             <span>База</span>
@@ -107,12 +107,12 @@ export function MonitorScreen() {
           </div>
           {monitoring.subgraphs.map((subgraph) => {
             const meta = SUBGRAPH_STATUS[subgraph.status] ?? {
-              label: subgraph.status,
+              label: 'неизвестно',
               tone: 'muted',
             }
             return (
               <div key={subgraph.name} className="wtable__row wtable__row--subgraphs">
-                <span className="wloc">{subgraph.name}</span>
+                <span className="wloc">{subgraphLabel(subgraph.name)}</span>
                 <span>
                   <span className={`badge badge--${meta.tone}`}>{meta.label}</span>
                 </span>
@@ -128,17 +128,19 @@ export function MonitorScreen() {
       {monitoring && (
         <section className="panel">
           <div className="panel__head">
-            <h3 className="panel__title">Трейсы сквозь граф</h3>
-            <span className="panel__hint">последние {monitoring.traces.length} запросов</span>
+            <h3 className="panel__title">Последние запросы</h3>
+            <span className="panel__hint">
+              {formatCount(monitoring.traces.length, ['запрос', 'запроса', 'запросов'])}
+            </span>
           </div>
           {monitoring.traces.length === 0 && (
-            <p className="panel__note">Трейсов пока нет — сделайте любой запрос к данным.</p>
+            <p className="panel__note">Запросов пока нет — откройте любой экран с данными.</p>
           )}
           <ul className="traces">
             {monitoring.traces.map((trace) => (
               <li key={trace.traceId} className="trace">
                 <span className="trace__operation">
-                  <span className="trace__name">{trace.operation}</span>
+                  <span className="trace__name">{operationLabel(trace.operation)}</span>
                   <span className="trace__meta">
                     {formatFraction(trace.durationMs, 0)} мс · {trace.traceId.slice(0, 8)}
                     {trace.status === 'error' ? ' · с ошибкой' : ''}
@@ -156,10 +158,11 @@ export function MonitorScreen() {
                       key={`${span.subgraph}-${index}`}
                       className={`spanchip${span.error ? ' spanchip--error' : ''}`}
                       title={
-                        span.error ?? `${span.subgraph}: ${formatFraction(span.durationMs, 1)} мс`
+                        span.error ??
+                        `${subgraphLabel(span.subgraph)}: ${formatFraction(span.durationMs, 1)} мс`
                       }
                     >
-                      {span.subgraph} {formatFraction(span.durationMs, 0)} мс
+                      {subgraphLabel(span.subgraph)} {formatFraction(span.durationMs, 0)} мс
                     </span>
                   ))}
                 </span>

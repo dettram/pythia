@@ -11,7 +11,7 @@ import { EXPORT_PAGE_LIMIT } from '../export'
 import { HN_STORIES_QUERY, HN_STORY_DETAIL_QUERY, type HnStoryItem } from '../graphql/queries'
 import { HN_TREND_QUERY } from '../graphql/trends'
 import { fetchExportPage } from '../graphql/page'
-import { formatDateTime, formatCount, formatNumber, numberFormat } from '../format'
+import { formatDateTime, formatCount, formatFraction, formatNumber, numberFormat } from '../format'
 
 const PAGE_LIMIT = 20
 
@@ -70,7 +70,7 @@ export function StoriesScreen({ initialSearch = '' }: { initialSearch?: string }
     [search, pointsGte, order, page],
   )
 
-  const { loading, error, data } = useQuery(HN_STORIES_QUERY, {
+  const { loading, error, data, refetch } = useQuery(HN_STORIES_QUERY, {
     variables,
     notifyOnNetworkStatusChange: true,
   })
@@ -116,7 +116,7 @@ export function StoriesScreen({ initialSearch = '' }: { initialSearch?: string }
       <header className="screen__header">
         <h2 className="screen__title">Лента Hacker News</h2>
         <p className="screen__hint">
-          Поиск, фильтр, сортировка и пагинация работают одновременно — всё через GraphQL-переменные
+          Ищите по заголовкам, задайте минимум очков и выберите сортировку.
         </p>
       </header>
 
@@ -126,6 +126,7 @@ export function StoriesScreen({ initialSearch = '' }: { initialSearch?: string }
           day: entry.day,
           value: entry.stories,
         }))}
+        loading={trend.loading}
       />
 
       <div className="toolbar">
@@ -189,9 +190,14 @@ export function StoriesScreen({ initialSearch = '' }: { initialSearch?: string }
       </div>
 
       {failure && (
-        <p className="state state--error" title={failure.detail}>
-          {failure.title}
-        </p>
+        <div className="errorbox">
+          <p className="state state--error" role="alert" title={failure.detail}>
+            {failure.title}
+          </p>
+          <button type="button" className="btn btn--ghost" onClick={() => void refetch()}>
+            Повторить
+          </button>
+        </div>
       )}
       {loading && !data && <OracleLoader />}
       {data && stories.length === 0 && (
@@ -270,7 +276,7 @@ function StoryDetail({ id }: { id: string }) {
         <span className="detail__author-meta">
           {formatCount(story.author.totalStories, ['история', 'истории', 'историй'])} ·{' '}
           {story.author.avgPoints != null
-            ? `в среднем ${formatCount(story.author.avgPoints, ['очко', 'очка', 'очков'])}`
+            ? `в среднем ${formatFraction(story.author.avgPoints, 1)} очка`
             : 'без очков'}
         </span>
       </div>

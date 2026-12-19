@@ -67,6 +67,9 @@ export const SOURCE_TITLE_LABELS: Record<string, string> = {
   owid: 'Энергетика мира',
   holidays: 'Праздники',
   oslo: 'Велопрокат Осло',
+  sport: 'Спорт',
+  news: 'Новости',
+  politics: 'Политика',
 }
 
 /** Название источника по адресу: «forecast» → «Прогноз погоды»; незнакомое — как в адресе. */
@@ -82,6 +85,89 @@ export function dbStatusLabel(db: string): string {
     return 'в порядке'
   }
   return db === 'unknown' ? 'неизвестно' : 'сбой'
+}
+
+// ---------- Назначение источников (страница «Источники и лицензии») ----------
+
+const SOURCE_PURPOSE_LABELS: Record<string, string> = {
+  hn: 'Истории и обсуждения',
+  weather: 'Погода: факт',
+  air: 'Качество воздуха',
+  wiki: 'Просмотры Википедии',
+  earthquakes: 'Землетрясения',
+  carbon: 'Углеродоёмкость сети',
+  fx: 'Курсы валют',
+  forecast: 'Прогноз погоды',
+  worldbank: 'Макро: население, ВВП',
+  spaceweather: 'Солнечная активность',
+  holidays: 'Праздники стран',
+  owid: 'Ряды по странам',
+  eurostat: 'Экономика ЕС',
+  oslo: 'Велопрокат Осло',
+  sport: 'Футбол: Премьер-лига',
+  news: 'Новости',
+  politics: 'Петиции парламента',
+}
+
+/** Коротко, что даёт источник: id реестра (`src-hn`) → «Истории и обсуждения». */
+export function sourcePurposeLabel(id: string): string {
+  const key = id.trim().toLowerCase().replace(/^src-/, '')
+  return SOURCE_PURPOSE_LABELS[key] ?? 'Данные источника'
+}
+
+// ---------- «Мониторинг»: службы и запросы ----------
+
+const SUBGRAPH_LABELS: Record<string, string> = {
+  core: 'Ядро оракула',
+  weather: 'Погода',
+  hn: 'Лента',
+  wiki: 'Википедия',
+  geo: 'Землетрясения',
+  energy: 'Энергия',
+  finance: 'Курсы',
+  bi: 'Аналитика',
+}
+
+/** Название службы шлюза по имени подграфы: `hn` → «Лента»; незнакомое — «Служба». */
+export function subgraphLabel(name: string): string {
+  return SUBGRAPH_LABELS[name.trim().toLowerCase()] ?? 'Служба'
+}
+
+const OPERATION_LABELS: Record<string, string> = {
+  anonymous: 'Запрос без имени',
+  PythiaHome: 'Обзор',
+  CollectorState: 'Состояние сбора',
+  SourceRuns: 'Журнал сборов',
+  CollectNow: 'Запуск сбора',
+  GatewayMonitoring: 'Мониторинг',
+  OracleAsk: 'Вопрос оракулу',
+  OracleExamples: 'Примеры',
+  OracleCatalog: 'Каталог оракула',
+  OracleSource: 'Экран источника',
+  OracleSourceInfo: 'Справка источника',
+  OracleAnswer: 'Ответ оракула',
+  OracleMetricAnswer: 'Показатель источника',
+  OracleInsights: 'Наблюдения',
+  InsightLog: 'Архив наблюдений',
+  WeatherScreen: 'Погода',
+  AirScreen: 'Воздух',
+  WikiScreen: 'Википедия',
+  GeoScreen: 'Землетрясения',
+  EnergyScreen: 'Энергия',
+  FxScreen: 'Курсы',
+  HnStories: 'Лента',
+  BiCatalog: 'Каталог показателей',
+  BiPulse: 'Пульс показателей',
+  BiDashboards: 'Дашборды',
+  BiQuery: 'Запрос показателя',
+  BiAudit: 'Журнал действий',
+  BiAlertStatuses: 'Оповещения',
+}
+
+/** Название операции GraphQL по-русски; незнакомая — «Запрос», без сырого имени. */
+export function operationLabel(operation: string): string {
+  const trimmed = operation.trim()
+  return OPERATION_LABELS[trimmed] ?? (trimmed.length === 0 ? 'Запрос' : 'Запрос')
 }
 
 // ---------- Строки фактов ----------

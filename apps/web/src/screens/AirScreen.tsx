@@ -63,7 +63,7 @@ export function AirScreen({ initialSearch = '' }: { initialSearch?: string }) {
     [location, order, page],
   )
 
-  const { loading, error, data } = useQuery(AIR_SCREEN_QUERY, {
+  const { loading, error, data, refetch } = useQuery(AIR_SCREEN_QUERY, {
     variables,
     notifyOnNetworkStatusChange: true,
   })
@@ -115,8 +115,8 @@ export function AirScreen({ initialSearch = '' }: { initialSearch?: string }) {
         <h2 className="screen__title">Воздух · качество по часам</h2>
         <p className="screen__hint">
           {stats
-            ? `${formatCount(stats.observations, ['наблюдение', 'наблюдения', 'наблюдений'])} · 6 городов, с 2025 года`
-            : '6 городов, с 2025 года'}
+            ? `${formatCount(stats.observations, ['наблюдение', 'наблюдения', 'наблюдений'])} · 15 городов, с 2025 года`
+            : '15 городов, с 2025 года'}
         </p>
       </header>
 
@@ -159,6 +159,7 @@ export function AirScreen({ initialSearch = '' }: { initialSearch?: string }) {
           day: entry.day,
           value: entry.avgAqi,
         }))}
+        loading={trend.loading}
       />
 
       <div className="toolbar">
@@ -208,9 +209,14 @@ export function AirScreen({ initialSearch = '' }: { initialSearch?: string }) {
       </div>
 
       {failure && (
-        <p className="state state--error" title={failure.detail}>
-          {failure.title}
-        </p>
+        <div className="errorbox">
+          <p className="state state--error" role="alert" title={failure.detail}>
+            {failure.title}
+          </p>
+          <button type="button" className="btn btn--ghost" onClick={() => void refetch()}>
+            Повторить
+          </button>
+        </div>
       )}
       {loading && !data && <OracleLoader />}
       {data && observations.length === 0 && (
@@ -222,8 +228,8 @@ export function AirScreen({ initialSearch = '' }: { initialSearch?: string }) {
           <div className="wtable__head wtable__head--air">
             <span>Час (местное время)</span>
             <span className="wnum">Индекс</span>
-            <span className="wnum">PM2,5</span>
-            <span className="wnum">PM10</span>
+            <span className="wnum">PM2,5, мкг/м³</span>
+            <span className="wnum">PM10, мкг/м³</span>
             <span>Локация</span>
           </div>
           {observations.map((entry) => (

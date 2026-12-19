@@ -177,7 +177,7 @@ export function AccessPanel() {
           )}
           {usersFailure != null && users.length === 0 && (
             <div className="bi-errorbox">
-              <p className="state state--error" title={usersFailure.detail}>
+              <p className="state state--error" role="alert" title={usersFailure.detail}>
                 {usersFailure.title}
               </p>
               <button
@@ -309,7 +309,7 @@ export function AccessPanel() {
           )}
           {workspacesFailure != null && workspaces.length === 0 && (
             <div className="bi-errorbox">
-              <p className="state state--error" title={workspacesFailure.detail}>
+              <p className="state state--error" role="alert" title={workspacesFailure.detail}>
                 {workspacesFailure.title}
               </p>
               <button

@@ -56,9 +56,27 @@ export function CollectButton() {
     if (running) {
       setSeenRunning(true)
       setPhase('collecting')
-    } else if (seenRunning && Date.now() >= trustStopAt.current) {
-      setSeenRunning(false)
-      setPhase('done')
+      return
+    }
+    if (!seenRunning) {
+      return
+    }
+    // Ответ опроса мог прийти до конца grace-срока (он ушёл на сервер ещё до
+    // запуска): ждём trustStopAt таймером, иначе кнопка навсегда залипала бы в «Собираю…».
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const settle = () => {
+      if (Date.now() >= trustStopAt.current) {
+        setSeenRunning(false)
+        setPhase('done')
+        return
+      }
+      timer = setTimeout(settle, Math.max(50, trustStopAt.current - Date.now() + 10))
+    }
+    settle()
+    return () => {
+      if (timer != null) {
+        clearTimeout(timer)
+      }
     }
   }, [running, seenRunning])
 
@@ -101,19 +119,39 @@ export function CollectButton() {
     setPhase('starting')
     trustStopAt.current = Date.now() + START_GRACE_MS
     try {
-      await collectNow()
+      const result = await collectNow()
+      const payload = result.data?.collectNow
+      if (payload?.started === false && payload.message === 'Сбор уже идёт') {
+        // Сбор уже шёл — считаем запуск состоявшимся и дадим опросу показать статус.
+        setPhase('done')
+        return
+      }
+      if (payload?.started !== true) {
+        // Сервер отказал (например, включён токен или сбор недоступен): не пишем
+        // в кэш ложное «running», а показываем причину и возвращаем кнопку.
+        const state = await refetch()
+        if (state.data?.collectorState.running === true) {
+          return
+        }
+        trustStopAt.current = 0
+        setPhase('idle')
+        setFailure({
+          title: payload?.message ?? 'Сбор не запущен',
+          detail: payload?.message ?? 'Сервер не запустил сбор.',
+        })
+        return
+      }
+      // Мутация вернулась — сбор уже идёт. Записываем это в кэш сами, не дожидаясь
+      // опроса: кнопка и точка теты в герое переключаются в один миг.
+      client.writeQuery({
+        query: COLLECTOR_STATE_QUERY,
+        data: { collectorState: { running: true, canCollect } },
+      })
     } catch (error) {
       trustStopAt.current = 0
       setPhase('idle')
       setFailure(describeError(error))
-      return
     }
-    // Мутация вернулась — сбор уже идёт. Записываем это в кэш сами, не дожидаясь
-    // опроса: кнопка и точка теты в герое переключаются в один миг.
-    client.writeQuery({
-      query: COLLECTOR_STATE_QUERY,
-      data: { collectorState: { running: true, canCollect } },
-    })
   }
 
   return (

@@ -31,6 +31,16 @@ describe('12.A1 ВВП на жителя и население', () => {
     expect(outcomeOf('население Индии в 2024 году')).toBe('answer')
     expect(outcomeOf('население Польши')).toBe('answer')
   })
+
+  it('«сколько людей в Польше» — в уточнении есть сам вариант «Население»', () => {
+    const gate = passGates(decide('сколько людей в Польше'))
+    expect(gate.outcome).toBe('clarify')
+    expect(
+      gate.alternatives.some(
+        (item) => item.frame.metric === 'macro.population' && item.label === 'Население',
+      ),
+    ).toBe(true)
+  })
 })
 
 describe('12.A2 цены на свет — цена электричества', () => {

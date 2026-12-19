@@ -4,7 +4,7 @@
  * черновик дашборда и экспорт. Без React и Apollo — покрыто bi.test.ts.
  */
 
-import { describeError } from './errors'
+import { describeError, GENERIC_ERROR_TITLE } from './errors'
 import { formatCount, formatNumber, formatPercent } from './format'
 import type {
   BiAction,
@@ -946,7 +946,7 @@ export function biErrorMessage(error: unknown, fallback: string): string {
     return message
   }
   const described = describeError(error)
-  if (described.title === 'Что-то пошло не так.') {
+  if (described.title === GENERIC_ERROR_TITLE) {
     return fallback
   }
   return described.title

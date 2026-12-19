@@ -131,7 +131,7 @@ export function SqlPanel({ catalog }: { catalog: BiCatalog }) {
         </p>
       )}
       {failure != null && (
-        <p className="state state--error" title={failure.detail}>
+        <p className="state state--error" role="alert" title={failure.detail}>
           {failure.title}
         </p>
       )}

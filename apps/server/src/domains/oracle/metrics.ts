@@ -180,15 +180,22 @@ function lastRunAnswer(frame: Frame): OracleAnswer {
     label: 'Свежесть данных',
     detail:
       oldest == null
-        ? `источник «${last.source_id}», данных пока нет`
-        : `данные по всем источникам до ${fmtDayShort(oldest.until)} — отстаёт «${last.source_id}»`,
+        ? `источник «${sourceNameOf(last.source_id)}», данных пока нет`
+        : `данные по всем источникам до ${fmtDayShort(oldest.until)} — отстаёт «${sourceNameOf(last.source_id)}»`,
     meta,
     href: '#sources',
     items: [...until.entries()].map(([sourceId, value]) => ({
-      label: sourceId,
+      label: sourceNameOf(sourceId),
       value: value == null ? 'нет данных' : fmtDayShort(value),
     })),
   }
+}
+
+/** Название источника из реестра: «Open-Meteo · архив погоды», а не `src-weather`. */
+function sourceNameOf(sourceId: string): string {
+  const row = getDb().prepare('SELECT name FROM sources WHERE id = ?').get(sourceId) as
+    { name: string } | undefined
+  return row?.name ?? 'источник'
 }
 
 export const metaMetrics: MetricDescriptor[] = [

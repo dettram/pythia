@@ -21,9 +21,19 @@ export function ThetaPulse() {
       return
     }
     const measure = () => {
+      // Герой учитывается, только пока его точка реально на экране; прокрутили
+      // «Обзор» — кольца идут от знака в шапке, а не от off-screen заголовка.
+      const heroDot = document.querySelector('.hero .theta__dot')
+      const heroBox = heroDot?.getBoundingClientRect()
+      const heroVisible =
+        heroBox != null &&
+        heroBox.width > 0 &&
+        heroBox.bottom > 0 &&
+        heroBox.top < window.innerHeight &&
+        heroBox.right > 0 &&
+        heroBox.left < window.innerWidth
       const dot =
-        document.querySelector('.hero .theta__dot') ??
-        document.querySelector('.brand__mark .theta__dot')
+        (heroVisible ? heroDot : null) ?? document.querySelector('.brand__mark .theta__dot')
       if (!dot) {
         return
       }

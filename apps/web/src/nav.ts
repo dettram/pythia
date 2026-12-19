@@ -7,7 +7,10 @@ import type { ComponentType } from 'react'
  * экрана появляются сами.
  */
 
-export type PrimaryId = 'home' | 'ask' | 'sources' | 'monitor' | 'analytics'
+export type PrimaryId = 'home' | 'ask' | 'sources' | 'monitor' | 'analytics' | 'welcome' | 'about'
+
+/** Тема страницы доверия (#about/<тема>). */
+export type AboutTopic = 'sources' | 'honesty' | 'limits'
 
 export interface PrimaryEntry {
   id: PrimaryId
@@ -23,9 +26,11 @@ export const PRIMARY: readonly PrimaryEntry[] = [
   { id: 'monitor', label: 'Мониторинг' },
 ]
 
-/** Пропсы экрана источника: поиск, подставленный из адреса. */
+/** Пропсы экрана источника: поиск и идентификатор источника из адреса. */
 export interface SourceScreenProps {
   initialSearch?: string
+  /** Идентификатор источника из маршрута (например, `forecast`): надёжнее чтения hash в рендере. */
+  sourceId?: string
 }
 
 export interface SourceEntry {
@@ -175,6 +180,8 @@ export interface WebRoute {
   primary: PrimaryId
   /** Активный источник, когда первичный уровень — «Источники». */
   source: string | null
+  /** Тема страницы доверия, когда первичный уровень — `about`. */
+  topic?: AboutTopic
   /** Параметры после «?» в адресе. */
   params: URLSearchParams
 }
@@ -187,6 +194,9 @@ export function sourceHash(id: string, params?: Record<string, string>): string 
 
 /** Канонический адрес маршрута; параметры («?q=…» вопроса) сохраняются — адрес можно переслать. */
 export function routeToHash(route: WebRoute): string {
+  if (route.primary === 'about') {
+    return `#about/${route.topic ?? 'sources'}`
+  }
   if (route.primary !== 'sources') {
     const query = new URLSearchParams(route.params).toString()
     return `#${route.primary}${query.length > 0 ? `?${query}` : ''}`
@@ -205,8 +215,14 @@ export function parseHash(hash: string): WebRoute {
   if (legacy) {
     return { primary: 'sources', source: legacy.id, params }
   }
-  if (path === 'ask' || path === 'monitor' || path === 'analytics') {
+  if (path === 'ask' || path === 'monitor' || path === 'analytics' || path === 'welcome') {
     return { primary: path, source: null, params }
+  }
+  if (path === 'about' || path.startsWith('about/')) {
+    const raw = path === 'about' ? '' : path.slice('about/'.length)
+    const topic: AboutTopic =
+      raw === 'honesty' || raw === 'limits' || raw === 'sources' ? raw : 'sources'
+    return { primary: 'about', source: null, topic, params }
   }
   if (path === 'sources' || path.startsWith('source/')) {
     const id = path === 'sources' ? null : path.slice('source/'.length)

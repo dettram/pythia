@@ -264,8 +264,8 @@ describe('drillBiQuery: строки и колонки', () => {
     expect(result.status).toBe('answer')
     expect(result.total).toBe(2)
     expect(result.rows.map((row) => row[0])).toEqual(['2026-12-17', '2026-12-16'])
-    expect(result.rows.map((row) => row[1])).toEqual(['north', 'north'])
-    expect(result.rows.map((row) => row[2])).toEqual(['alpha', 'alpha'])
+    expect(result.rows.map((row) => row[1])).toEqual(['Север', 'Север'])
+    expect(result.rows.map((row) => row[2])).toEqual(['Альфа', 'Альфа'])
   })
 })
 

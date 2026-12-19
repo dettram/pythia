@@ -1,5 +1,5 @@
 import { useLazyQuery, useMutation } from '@apollo/client/react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { describeError } from '../errors'
 import {
   ORACLE_ANSWER_QUERY,
@@ -35,10 +35,15 @@ export function AnswerCard({
   state,
   question,
   onFramePicked,
+  onRetry,
+  onPickedAnswer,
 }: {
   state: AnswerState
   question?: string
   onFramePicked?: (frame: OracleFrame) => void
+  onRetry?: () => void
+  /** Ответ по выбранному чипу уточнения: «Спросить» показывает follow-up. */
+  onPickedAnswer?: (frame: OracleFrame) => void
 }) {
   if (state.kind === 'idle') {
     return null
@@ -46,7 +51,7 @@ export function AnswerCard({
   if (state.kind === 'loading') {
     return (
       <section className="answer" role="status">
-        <OracleLoader />
+        <OracleLoader text="Считаю ответ…" />
       </section>
     )
   }
@@ -59,10 +64,22 @@ export function AnswerCard({
         <p className="answer__detail" title={failure.detail}>
           Оракул не смог собрать ответ — попробуйте ещё раз.
         </p>
+        {onRetry != null && (
+          <button type="button" className="btn btn--ghost" onClick={onRetry}>
+            Повторить
+          </button>
+        )}
       </section>
     )
   }
-  return <AskingCard asking={state.asking} question={question} onFramePicked={onFramePicked} />
+  return (
+    <AskingCard
+      asking={state.asking}
+      question={question}
+      onFramePicked={onFramePicked}
+      onPickedAnswer={onPickedAnswer}
+    />
+  )
 }
 
 /** Какой вид карточки показывать. */
@@ -76,16 +93,23 @@ function AskingCard({
   asking,
   question = '',
   onFramePicked,
+  onPickedAnswer,
 }: {
   asking: OracleAsking
   question?: string
   onFramePicked?: (frame: OracleFrame) => void
+  onPickedAnswer?: (frame: OracleFrame) => void
 }) {
   const [understood, setUnderstood] = useState(asking.understood)
   const [pickedFrame, setPickedFrame] = useState<OracleFrame | null>(null)
   const [pickAnswer, pickState] = useLazyQuery(ORACLE_ANSWER_QUERY)
 
   const picked = pickState.data?.oracleAnswer ?? null
+  useEffect(() => {
+    if (picked?.status === 'ANSWER' && pickedFrame != null) {
+      onPickedAnswer?.(pickedFrame)
+    }
+  }, [picked, pickedFrame, onPickedAnswer])
   // Ответ по рамке чипа есть — варианты своё дело сделали, ряд убирается.
   // Если рамка кончилась отказом, чипы остаются: можно выбрать другой вариант.
   const chips = asking.alternatives
@@ -108,13 +132,25 @@ function AskingCard({
   if (pickState.error != null) {
     const failure = describeError(pickState.error)
     return (
-      <section className="answer" role="status">
-        <p className="answer__label">Ответ</p>
-        <p className="answer__value answer__value--empty">{failure.title}</p>
-        <p className="answer__detail" title={failure.detail}>
-          Оракул не смог собрать ответ — попробуйте ещё раз.
-        </p>
-      </section>
+      <>
+        <section className="answer" role="status">
+          <p className="answer__label">Ответ</p>
+          <p className="answer__value answer__value--empty">{failure.title}</p>
+          <p className="answer__detail" title={failure.detail}>
+            Оракул не смог собрать ответ — попробуйте ещё раз.
+          </p>
+          {pickedFrame != null && (
+            <button
+              type="button"
+              className="btn btn--ghost"
+              onClick={() => void pickAnswer({ variables: { frame: frameToInput(pickedFrame) } })}
+            >
+              Повторить
+            </button>
+          )}
+        </section>
+        {chips.length > 0 && <ChipsRow chips={chips} onChoose={choose} />}
+      </>
     )
   }
 

@@ -7,6 +7,9 @@ export interface DescribedError {
   detail: string
 }
 
+/** Запасной заголовок ошибки, когда причина не распознана: его подменяют на контекстный. */
+export const GENERIC_ERROR_TITLE = 'Не удалось выполнить запрос. Повторите ещё раз.'
+
 /** Сбой похож на проблему сети или недоступного шлюза. */
 const NETWORK_MARKERS = [
   'failed to fetch',
@@ -146,7 +149,7 @@ export function describeError(error: unknown): DescribedError {
     GRAPHQL_MARKERS.some((marker) => haystack.includes(marker))
   if (isGraphQL) {
     return {
-      title: 'Запрос не выполнился. Схема изменилась или запрос ошибочен.',
+      title: 'Запрос не выполнился. Повторите попытку; если не поможет — обновите страницу.',
       detail,
     }
   }
@@ -160,5 +163,5 @@ export function describeError(error: unknown): DescribedError {
       detail,
     }
   }
-  return { title: 'Что-то пошло не так.', detail }
+  return { title: GENERIC_ERROR_TITLE, detail }
 }

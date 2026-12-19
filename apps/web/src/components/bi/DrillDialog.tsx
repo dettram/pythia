@@ -6,6 +6,7 @@ import { describeError } from '../../errors'
 import { csvBlob, jsonBlob, saveBlob } from '../../export'
 import { BI_DRILL_QUERY, type BiQueryInput } from '../../graphql/bi'
 import { OracleLoader } from '../OracleLoader'
+import { useOverflowX } from './useOverflowX'
 
 export interface DrillRequest {
   title: string
@@ -34,6 +35,7 @@ export function DrillDialog({ request, onClose }: { request: DrillRequest; onClo
   })
   const result = data?.biDrill ?? null
   const failure = error != null ? describeError(error) : null
+  const tableWrap = useOverflowX<HTMLDivElement>((result?.rows.length ?? 0) > 0)
 
   useEffect(() => {
     restoreRef.current =
@@ -144,7 +146,7 @@ export function DrillDialog({ request, onClose }: { request: DrillRequest; onClo
 
         {loading && result == null && <OracleLoader text="Загружаю строки…" />}
         {failure != null && (
-          <p className="state state--error" title={failure.detail}>
+          <p className="state state--error" role="alert" title={failure.detail}>
             {failure.title}
           </p>
         )}
@@ -182,7 +184,17 @@ export function DrillDialog({ request, onClose }: { request: DrillRequest; onClo
                 {result.rows.length === 0 ? (
                   <p className="bi-note">Строк под фильтрами не нашлось.</p>
                 ) : (
-                  <div className="bi-table-wrap">
+                  <div
+                    ref={tableWrap.ref}
+                    className="bi-table-wrap"
+                    tabIndex={tableWrap.overflows ? 0 : undefined}
+                    role={tableWrap.overflows ? 'region' : undefined}
+                    aria-label={
+                      tableWrap.overflows
+                        ? 'Строки детализации, прокручивается по горизонтали'
+                        : undefined
+                    }
+                  >
                     <table className="bi-table">
                       <thead>
                         <tr>

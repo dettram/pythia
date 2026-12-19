@@ -482,7 +482,13 @@ img {
   background: transparent;
   color: inherit;
   font: 400 15px/1 var(--font);
-  outline: none;
+}
+
+.field input:focus-visible,
+.field select:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+  border-radius: 8px;
 }
 
 .field input::placeholder {
@@ -660,7 +666,9 @@ img {
   position: relative;
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
+  max-width: 100%;
 }
 
 .export__menu {
@@ -698,9 +706,11 @@ img {
 }
 
 .export__note {
+  max-width: 100%;
   color: var(--muted);
   font-size: 13px;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .export__note--error {
@@ -1011,15 +1021,15 @@ img {
   font-size: 12.5px;
 }
 
-/* Примечание — мелко, приглушённо: «прогноз 244», «по рабочим дням». */
+/* Примечание — мелко, приглушённо: «прогноз 244», «по рабочим дням».
+   Длинное примечание переносится, а не обрезается многоточием. */
 .card__note {
   color: var(--muted);
   font-size: 12.5px;
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .card__label {
@@ -1365,7 +1375,12 @@ img {
   background: transparent;
   color: inherit;
   font: 400 19px/1.2 var(--font);
-  outline: none;
+}
+
+.ask__input:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+  border-radius: 8px;
 }
 
 .ask__input::placeholder {
@@ -1903,6 +1918,9 @@ a.row__main:hover .row__title {
 
 /* Тихая ссылка на источник и лицензия в списке источников главного экрана. */
 .source-link {
+  display: inline-block;
+  padding-block: 4px;
+  margin-block: -4px;
   color: inherit;
   text-decoration: underline;
   text-decoration-color: var(--hair-2);
@@ -2033,6 +2051,18 @@ a.row__main:hover .row__title {
   color: var(--danger);
 }
 
+.errorbox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.errorbox .state {
+  margin: 0;
+}
+
 .empty {
   padding: 40px 24px;
   text-align: center;
@@ -2114,6 +2144,34 @@ a.row__main:hover .row__title {
 }
 
 @media (max-width: 720px) {
+  /* Вкладки шапки переносятся на две строки: «Мониторинг» не прячется за краем. */
+  .tabs {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    row-gap: 2px;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: visible;
+    border-radius: 18px;
+  }
+
+  .tab {
+    height: 34px;
+    padding: 0 12px;
+    font-size: 13.5px;
+  }
+
+  /* 17 источников — одна прокручиваемая строка, а не шесть рядов на пол-экрана. */
+  .subnav {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    width: 100%;
+    border-radius: 16px;
+    padding: 4px;
+    scrollbar-width: thin;
+  }
+
   /* Колонки могут сжиматься: иначе значение без переноса («7 дек, 15:23») растягивает
      колонку за край экрана. */
   .cards,
@@ -2198,6 +2256,17 @@ a.row__main:hover .row__title {
       'tabs'
       'actions';
     justify-items: start;
+  }
+}
+
+/* Узкий экран: поповер темы не должен вылезать за левый край — раскладываем по ширине экрана. */
+@media (max-width: 560px) {
+  .pop {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    top: auto;
   }
 }
 

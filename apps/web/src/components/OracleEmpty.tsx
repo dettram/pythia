@@ -16,7 +16,7 @@ export function OracleEmpty({
   detail?: string
 }) {
   return (
-    <div className="empty oracle-empty">
+    <div className="empty oracle-empty" role="status">
       <ThetaMark className="oracle-empty__mark" />
       <p className="empty__title">{title}</p>
       <p className="empty__hint" title={detail}>

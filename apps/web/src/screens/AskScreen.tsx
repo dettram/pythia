@@ -33,10 +33,15 @@ export function AskScreen() {
   // Вопрос из адреса (#ask?q=…) подставляется один раз, при первом открытии.
   // Ленивый экран может смонтироваться после того, как оболочка перепишет
   // адрес в канонический «#ask», — тогда вопрос подсказывает хранилище сессии.
-  const [input, setInput] = useState(
-    () => parseHash(window.location.hash).params.get('q') ?? takeAskQuestion(),
-  )
+  const [input, setInput] = useState(() => {
+    const fromHash = parseHash(window.location.hash).params.get('q')
+    // Отложенный вопрос из экрана источника забираем всегда — иначе он
+    // всплывёт позже в пустом поле «Спросить» вместо ссылки с q.
+    const stashed = takeAskQuestion()
+    return fromHash ?? stashed
+  })
   const [question, setQuestion] = useState('')
+  const [pickedReady, setPickedReady] = useState(false)
   // Последняя понятая рамка и та, что была прошлой на момент отправки вопроса.
   // Ref не вызывает повторный запрос, когда ответ пришёл.
   const lastFrameRef = useRef<OracleFrame | null>(null)
@@ -48,10 +53,12 @@ export function AskScreen() {
       const trimmed = input.trim()
       if (trimmed.length >= MIN_QUESTION_LENGTH) {
         askedPreviousRef.current = lastFrameRef.current
+        setPickedReady(false)
         setQuestion(trimmed)
       } else {
         lastFrameRef.current = null
         askedPreviousRef.current = null
+        setPickedReady(false)
         setQuestion('')
       }
     }, ASK_DEBOUNCE_MS)
@@ -67,7 +74,7 @@ export function AskScreen() {
   }, [input])
 
   const ready = question.length >= MIN_QUESTION_LENGTH
-  const { loading, error, data } = useQuery(ASK_ORACLE_QUERY, {
+  const { loading, error, data, refetch } = useQuery(ASK_ORACLE_QUERY, {
     variables: buildAskVariables(askSections, question),
     skip: !ready,
   })
@@ -131,7 +138,16 @@ export function AskScreen() {
   const answerReady =
     asking.data?.oracleAsk.outcome === 'ANSWER' && asking.data.oracleAsk.frame != null
   // Пустое состояние поиска — когда карточки нет и секции пусты.
-  const nothingFound = ready && data != null && sections.length === 0 && answerState.kind === 'idle'
+  const asked = asking.data?.oracleAsk ?? null
+  // Карточка есть только у ответа с числом, уточнения и отказа; NONE и ANSWER
+  // без значения карточки не дают — тогда пустой поиск не должен оставлять экран пустым.
+  const hasAnswerCard =
+    asked != null &&
+    ((asked.outcome === 'ANSWER' && asked.answer != null) ||
+      asked.outcome === 'CLARIFY' ||
+      asked.outcome === 'REFUSE')
+  const nothingFound =
+    ready && data != null && sections.length === 0 && !hasAnswerCard && !asking.loading
 
   const pickExample = (text: string): void => {
     setInput(text)
@@ -197,9 +213,14 @@ export function AskScreen() {
       )}
 
       {failure && (
-        <p className="state state--error" title={failure.detail}>
-          {failure.title}
-        </p>
+        <div className="errorbox">
+          <p className="state state--error" role="alert" title={failure.detail}>
+            {failure.title}
+          </p>
+          <button type="button" className="btn btn--ghost" onClick={() => void refetch()}>
+            Повторить
+          </button>
+        </div>
       )}
       {ready && loading && !data && <OracleLoader />}
 
@@ -207,12 +228,14 @@ export function AskScreen() {
         key={question}
         state={answerState}
         question={question}
+        onRetry={() => void asking.refetch()}
         onFramePicked={(frame) => {
           lastFrameRef.current = frame
         }}
+        onPickedAnswer={() => setPickedReady(true)}
       />
 
-      {ready && !asking.loading && answerReady && (
+      {ready && !asking.loading && (answerReady || pickedReady) && (
         <div className="ask__followups">
           <p className="ask__followups-hint">Можно уточнить:</p>
           <div className="chips">

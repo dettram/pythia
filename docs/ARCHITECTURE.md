@@ -55,7 +55,7 @@ apps/server/src/
 apps/web/src/
   nav.ts              реестр источников для навигации
   ask.ts              реестр секций «Спросить»
-  screens/            четыре вкладки и экраны источников
+  screens/            пять разделов шапки (Обзор, Спросить, Аналитика, Источники, Мониторинг) и экраны источников
 packages/femida/src/  контракт движка: Frame, Period, MetricDescriptor
 tools/femida-sidecar/ необязательный сервис морфологии и векторов (Python)
 ```

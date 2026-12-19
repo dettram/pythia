@@ -61,7 +61,7 @@ export function WikiScreen({ initialSearch = '' }: { initialSearch?: string }) {
     [project, search, order, page],
   )
 
-  const { loading, error, data } = useQuery(WIKI_SCREEN_QUERY, {
+  const { loading, error, data, refetch } = useQuery(WIKI_SCREEN_QUERY, {
     variables,
     notifyOnNetworkStatusChange: true,
   })
@@ -112,7 +112,7 @@ export function WikiScreen({ initialSearch = '' }: { initialSearch?: string }) {
         </p>
       </header>
 
-      <div className="chips" aria-label="Проект">
+      <div className="chips" role="group" aria-label="Проект">
         <button
           type="button"
           aria-pressed={project == null}
@@ -140,6 +140,7 @@ export function WikiScreen({ initialSearch = '' }: { initialSearch?: string }) {
           day: entry.day,
           value: entry.views,
         }))}
+        loading={trend.loading}
       />
 
       <div className="toolbar">
@@ -181,9 +182,14 @@ export function WikiScreen({ initialSearch = '' }: { initialSearch?: string }) {
       </div>
 
       {failure && (
-        <p className="state state--error" title={failure.detail}>
-          {failure.title}
-        </p>
+        <div className="errorbox">
+          <p className="state state--error" role="alert" title={failure.detail}>
+            {failure.title}
+          </p>
+          <button type="button" className="btn btn--ghost" onClick={() => void refetch()}>
+            Повторить
+          </button>
+        </div>
       )}
       {loading && !data && <OracleLoader />}
       {data && articles.length === 0 && (

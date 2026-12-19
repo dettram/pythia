@@ -19,6 +19,8 @@ import { isFillerWord, isStopWord } from './decide/dicts.js'
 import { findEntities } from './decide/entities.js'
 import { parsePeriod } from './decide/periods.js'
 import { normalizeQuestion, type Token } from './decide/text.js'
+import { nowMs as clockNow } from '../../clock.js'
+import { localNowMs, locationTimeZone } from '../location-timezone.js'
 import { periodText } from './period.js'
 
 export type FollowUpKind = 'period' | 'entity' | 'aggregate'
@@ -66,8 +68,23 @@ const AGGREGATE_WORD: Record<Aggregate, string> = {
   compare: 'сравнение',
 }
 
+/** Момент для подписи периода: у местных рядов с одним городом — его пояс, как в ответе. */
+function periodNow(frame: Frame, nowMs: number): number {
+  const descriptor = findMetric(frame.metric)
+  if (descriptor?.localTime === true) {
+    const locations = frame.entities.location ?? []
+    if (locations.length === 1) {
+      const zone = locationTimeZone(locations[0] ?? '')
+      if (zone != null) {
+        return localNowMs(zone, nowMs)
+      }
+    }
+  }
+  return nowMs
+}
+
 /** Описание понятой рамки для строки «Понято: …» в карточке. */
-export function followUpUnderstood(frame: Frame, nowMs: number = Date.now()): string[] {
+export function followUpUnderstood(frame: Frame, nowMs: number = clockNow()): string[] {
   const descriptor = findMetric(frame.metric)
   const parts: string[] = []
   if (descriptor != null) {
@@ -83,7 +100,7 @@ export function followUpUnderstood(frame: Frame, nowMs: number = Date.now()): st
     )
     parts.push(labels.join(', '))
   }
-  parts.push(periodText(frame.period, nowMs))
+  parts.push(periodText(frame.period, periodNow(frame, nowMs)))
   parts.push(AGGREGATE_WORD[frame.aggregate])
   return parts
 }

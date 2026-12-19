@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto'
 import { resolveBiFrame } from './compiler.js'
 import type {
   BiDefinition,
+  BiDimensionDefinition,
   BiFilterInput,
   BiQueryInput,
   BiWidgetDefinition,
@@ -190,8 +191,10 @@ export function firstDimensionOf(definition: BiDefinition, metricId: string): st
 }
 
 /**
- * Стартовый дашборд из реестра: первый показатель карточкой, второй —
- * срезом, третий — изменением, плюс таблица по разрезу, если есть измерения.
+ * Стартовый дашборд из реестра, сбалансированный по строкам сетки 2×N:
+ * две карточки, затем столбцы и круговая (самое компактное измерение — 2–5
+ * значений, кроме уже занятого столбцами), затем таблица во всю ширину.
+ * Так в строках нет пустых половин, а структура показателя видна сразу.
  */
 export function defaultDashboardInput(definition: BiDefinition): BiDashboardInput {
   const widgets: BiWidgetDefinition[] = []
@@ -213,6 +216,26 @@ export function defaultDashboardInput(definition: BiDefinition): BiDashboardInpu
       },
       size: 'half',
     })
+  }
+  const second = metrics[1]
+  if (second != null) {
+    widgets.push({
+      id: randomUUID(),
+      title: `${second.label}: изменение`,
+      kind: 'kpi',
+      query: {
+        metric: second.id,
+        period: second.defaultPeriod,
+        filters: [],
+        groupBy: null,
+        limit: 5,
+        action: 'change',
+        order: 'desc',
+      },
+      size: 'half',
+    })
+  }
+  if (first != null) {
     const dimId = firstDimensionOf(definition, first.id)
     if (dimId != null) {
       const dim = definition.dimensions.find((item) => item.id === dimId)
@@ -233,15 +256,18 @@ export function defaultDashboardInput(definition: BiDefinition): BiDashboardInpu
       })
     }
     // Круговая диаграмма: доля первого показателя по компактному измерению
-    // (2–5 значений, кроме уже занятого столбцами) — наглядная структура.
-    const pieDim = definition.dimensions.find(
-      (item) =>
-        item.source === first.source &&
-        first.dimensions.includes(item.id) &&
-        item.id !== dimId &&
-        item.values.length >= 2 &&
-        item.values.length <= 5,
-    )
+    // (2–5 значений, кроме занятого столбцами); из нескольких — самое короткое.
+    const pieCandidates = definition.dimensions
+      .filter(
+        (item) =>
+          item.source === first.source &&
+          first.dimensions.includes(item.id) &&
+          item.id !== dimId &&
+          item.values.length >= 2 &&
+          item.values.length <= 5,
+      )
+      .sort((a, b) => a.values.length - b.values.length)
+    const pieDim: BiDimensionDefinition | null = pieCandidates[0] ?? null
     if (pieDim != null) {
       widgets.push({
         id: randomUUID(),
@@ -259,24 +285,6 @@ export function defaultDashboardInput(definition: BiDefinition): BiDashboardInpu
         size: 'half',
       })
     }
-  }
-  const second = metrics[1]
-  if (second != null) {
-    widgets.push({
-      id: randomUUID(),
-      title: `${second.label}: изменение`,
-      kind: 'kpi',
-      query: {
-        metric: second.id,
-        period: second.defaultPeriod,
-        filters: [],
-        groupBy: null,
-        limit: 5,
-        action: 'change',
-        order: 'desc',
-      },
-      size: 'half',
-    })
   }
   const third = metrics[2]
   if (third != null) {

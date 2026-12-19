@@ -83,7 +83,7 @@ export function GeoScreen({ initialSearch = '' }: { initialSearch?: string }) {
     [search, magGte, order, page],
   )
 
-  const { loading, error, data } = useQuery(GEO_SCREEN_QUERY, {
+  const { loading, error, data, refetch } = useQuery(GEO_SCREEN_QUERY, {
     variables,
     notifyOnNetworkStatusChange: true,
   })
@@ -139,11 +139,14 @@ export function GeoScreen({ initialSearch = '' }: { initialSearch?: string }) {
     <section className="screen">
       <header className="screen__header">
         <h2 className="screen__title">Землетрясения · USGS</h2>
-        <p className="screen__hint" title={stats?.maxMagPlace ?? undefined}>
+        <p
+          className="screen__hint"
+          title={stats?.maxMagPlaceLabel ?? stats?.maxMagPlace ?? undefined}
+        >
           {stats
             ? `${formatCount(stats.events, ['событие', 'события', 'событий'])} за 30 дней${
                 stats.maxMag != null
-                  ? ` · максимум магнитуда ${formatFraction(stats.maxMag, 1)}${
+                  ? ` · максимальная магнитуда ${formatFraction(stats.maxMag, 1)}${
                       stats.maxMagPlace ? ` — ${stats.maxMagPlaceLabel ?? stats.maxMagPlace}` : ''
                     }`
                   : ''
@@ -180,6 +183,7 @@ export function GeoScreen({ initialSearch = '' }: { initialSearch?: string }) {
           day: entry.day,
           value: entry.events,
         }))}
+        loading={trend.loading}
       />
 
       <div className="toolbar">
@@ -243,9 +247,14 @@ export function GeoScreen({ initialSearch = '' }: { initialSearch?: string }) {
       </div>
 
       {failure && (
-        <p className="state state--error" title={failure.detail}>
-          {failure.title}
-        </p>
+        <div className="errorbox">
+          <p className="state state--error" role="alert" title={failure.detail}>
+            {failure.title}
+          </p>
+          <button type="button" className="btn btn--ghost" onClick={() => void refetch()}>
+            Повторить
+          </button>
+        </div>
       )}
       {loading && !data && <OracleLoader />}
       {data && events.length === 0 && (
@@ -317,8 +326,10 @@ function QuakeDetail({ id }: { id: string }) {
         <span className="detail__author-name">{quakeMagText(event.mag)}</span>
         <span className="detail__author-meta">
           значимость {event.sig == null ? '—' : numberFormat.format(event.sig)} · пересмотрено{' '}
-          {event.updated ? (formatLocationTime(event.updated) ?? event.updated) : '—'} UTC ·{' '}
-          {quakeDepthText(event.depth)}
+          {event.updated != null && formatLocationTime(event.updated) != null
+            ? `${formatLocationTime(event.updated)} UTC`
+            : '—'}{' '}
+          · {quakeDepthText(event.depth)}
           {event.tsunami ? ' · угроза цунами' : ''}
         </span>
       </div>

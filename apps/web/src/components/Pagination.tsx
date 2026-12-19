@@ -10,7 +10,7 @@ interface PaginationProps {
 export function Pagination({ page, total, limit, onChange }: PaginationProps) {
   const totalPages = Math.max(Math.ceil(total / limit), 1)
   return (
-    <nav className="pager" aria-label="Пагинация">
+    <nav className="pager" aria-label="Страницы">
       <button
         className="pager__button"
         type="button"
@@ -20,7 +20,7 @@ export function Pagination({ page, total, limit, onChange }: PaginationProps) {
         ← Назад
       </button>
       <span className="pager__info">
-        Стр. {page} из {totalPages} · {formatCount(total, ['запись', 'записи', 'записей'])}
+        Страница {page} из {totalPages} · {formatCount(total, ['запись', 'записи', 'записей'])}
       </span>
       <button
         className="pager__button"

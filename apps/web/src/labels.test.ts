@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest'
 import {
   dbStatusLabel,
   locationLabel,
+  operationLabel,
   SOURCE_COUNT_FORMS,
   sourceKindLabel,
+  subgraphLabel,
   wikiProjectLabel,
 } from './labels'
 import { formatCount } from './format'
@@ -62,5 +64,22 @@ describe('SOURCE_COUNT_FORMS', () => {
     expect(formatCount(1, SOURCE_COUNT_FORMS)).toBe('1 источник')
     expect(formatCount(7, SOURCE_COUNT_FORMS)).toBe('7 источников')
     expect(formatCount(11, SOURCE_COUNT_FORMS)).toBe('11 источников')
+  })
+})
+
+describe('подписи «Мониторинга»', () => {
+  it('службы шлюза — по-русски, без сырых имён подграф', () => {
+    expect(subgraphLabel('hn')).toBe('Лента')
+    expect(subgraphLabel('bi')).toBe('Аналитика')
+    expect(subgraphLabel('core')).toBe('Ядро оракула')
+    expect(subgraphLabel('unknown-service')).toBe('Служба')
+  })
+
+  it('операции GraphQL — по-русски, незнакомая — «Запрос»', () => {
+    expect(operationLabel('PythiaHome')).toBe('Обзор')
+    expect(operationLabel('SourceRuns')).toBe('Журнал сборов')
+    expect(operationLabel('anonymous')).toBe('Запрос без имени')
+    expect(operationLabel('SomeUnknownOp')).toBe('Запрос')
+    expect(operationLabel('')).toBe('Запрос')
   })
 })

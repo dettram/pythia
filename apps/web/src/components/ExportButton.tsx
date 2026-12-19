@@ -79,15 +79,37 @@ export function ExportButton<TRow>({
         buttonRef.current?.focus()
         return
       }
-      if (event.key !== 'Tab') {
-        return
-      }
-      // Tab не уводит за пределы меню: по границе возвращаем фокус на другой край.
       const menu = menuRef.current
       if (!menu) {
         return
       }
-      const items = menu.querySelectorAll<HTMLElement>('button')
+      const items = Array.from(menu.querySelectorAll<HTMLElement>('button'))
+      if (items.length === 0) {
+        return
+      }
+      if (
+        event.key === 'ArrowDown' ||
+        event.key === 'ArrowUp' ||
+        event.key === 'Home' ||
+        event.key === 'End'
+      ) {
+        event.preventDefault()
+        const current = items.indexOf(document.activeElement as HTMLElement)
+        const next =
+          event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? items.length - 1
+              : event.key === 'ArrowDown'
+                ? (current + 1 + items.length) % items.length
+                : (current - 1 + items.length) % items.length
+        items[next]?.focus()
+        return
+      }
+      if (event.key !== 'Tab') {
+        return
+      }
+      // Tab не уводит за пределы меню: по границе возвращаем фокус на другой край.
       const first = items[0]
       const last = items[items.length - 1]
       if (!first || !last) {
@@ -123,6 +145,8 @@ export function ExportButton<TRow>({
 
   const runExport = async (extension: 'csv' | 'json') => {
     setOpen(false)
+    // Меню размонтировано — возвращаем фокус на кнопку, иначе он теряется на body.
+    buttonRef.current?.focus()
     setState({ phase: 'working' })
     try {
       const { rows, total, truncated } = await collectExportRows(fetchPage)
@@ -167,7 +191,7 @@ export function ExportButton<TRow>({
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
-        {busy ? 'Готовлю…' : 'Экспорт'}
+        {busy ? 'Готовлю…' : 'Выгрузить'}
       </button>
       {open && (
         <div
@@ -178,16 +202,20 @@ export function ExportButton<TRow>({
           ref={menuRef}
         >
           <button type="button" role="menuitem" onClick={() => void runExport('csv')}>
-            CSV для таблиц
+            Выгрузить CSV (для таблиц)
           </button>
           <button type="button" role="menuitem" onClick={() => void runExport('json')}>
-            JSON для программ
+            Выгрузить JSON (для программ)
           </button>
         </div>
       )}
-      {state.phase === 'done' && <span className="export__note">{state.note}</span>}
+      {state.phase === 'done' && (
+        <span className="export__note" role="status">
+          {state.note}
+        </span>
+      )}
       {state.phase === 'error' && (
-        <span className="export__note export__note--error" title={state.detail}>
+        <span className="export__note export__note--error" role="alert" title={state.detail}>
           {state.message}
         </span>
       )}

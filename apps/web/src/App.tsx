@@ -4,6 +4,7 @@ import { ThetaMark, Wordmark } from './components/Brand'
 import { ThetaPulse } from './components/ThetaPulse'
 import { CollectButton } from './components/CollectButton'
 import { OracleLoader } from './components/OracleLoader'
+import { ScreenBoundary } from './components/ScreenBoundary'
 import { ThemeSwitcher } from './components/ThemeSwitcher'
 import { HomeScreen } from './screens/HomeScreen'
 import {
@@ -21,10 +22,14 @@ import {
 const loadAsk = () => import('./screens/AskScreen')
 const loadMonitor = () => import('./screens/MonitorScreen')
 const loadAnalytics = () => import('./screens/AnalyticsScreen')
+const loadWelcome = () => import('./screens/WelcomeScreen')
+const loadAbout = () => import('./screens/AboutScreen')
 
 const AskScreen = lazy(async () => ({ default: (await loadAsk()).AskScreen }))
 const MonitorScreen = lazy(async () => ({ default: (await loadMonitor()).MonitorScreen }))
 const AnalyticsScreen = lazy(async () => ({ default: (await loadAnalytics()).AnalyticsScreen }))
+const WelcomeScreen = lazy(async () => ({ default: (await loadWelcome()).WelcomeScreen }))
+const AboutScreen = lazy(async () => ({ default: (await loadAbout()).AboutScreen }))
 
 const SOURCE_SCREENS = Object.fromEntries(
   SOURCES.map((entry) => [entry.id, lazy(entry.load)]),
@@ -50,6 +55,8 @@ export function App() {
       void loadAsk()
       void loadMonitor()
       void loadAnalytics()
+      void loadWelcome()
+      void loadAbout()
       for (const entry of SOURCES) {
         void entry.load()
       }
@@ -63,6 +70,8 @@ export function App() {
   }, [])
 
   const goHome = () => setRoute({ primary: 'home', source: null, params: freshParams() })
+  // «Источники» без явного id открывают первый источник — его вкладка и активна.
+  const activeSource = route.primary === 'sources' ? sourceById(route.source).id : null
 
   return (
     <>
@@ -120,8 +129,8 @@ export function App() {
               <button
                 key={entry.id}
                 type="button"
-                className={`tab${route.source === entry.id ? ' tab--active' : ''}`}
-                aria-current={route.source === entry.id ? 'page' : undefined}
+                className={`tab${activeSource === entry.id ? ' tab--active' : ''}`}
+                aria-current={activeSource === entry.id ? 'page' : undefined}
                 onClick={() =>
                   setRoute({ primary: 'sources', source: entry.id, params: freshParams() })
                 }
@@ -132,17 +141,26 @@ export function App() {
           </nav>
         )}
 
-        <Suspense fallback={<OracleLoader />}>
-          {route.primary === 'home' && <HomeScreen />}
-          {route.primary === 'ask' && <AskScreen />}
-          {route.primary === 'analytics' && <AnalyticsScreen />}
-          {route.primary === 'sources' && <SourceScreen route={route} />}
-          {route.primary === 'monitor' && <MonitorScreen />}
-        </Suspense>
+        <ScreenBoundary
+          key={`${route.primary}:${route.source ?? ''}:${route.topic ?? ''}:${route.params.toString()}`}
+        >
+          <Suspense fallback={<OracleLoader />}>
+            {route.primary === 'home' && <HomeScreen />}
+            {route.primary === 'ask' && <AskScreen />}
+            {route.primary === 'analytics' && <AnalyticsScreen />}
+            {route.primary === 'sources' && <SourceScreen route={route} />}
+            {route.primary === 'monitor' && <MonitorScreen />}
+            {route.primary === 'welcome' && <WelcomeScreen />}
+            {route.primary === 'about' && <AboutScreen topic={route.topic} />}
+          </Suspense>
+        </ScreenBoundary>
       </main>
 
       <footer className="footer">
-        Все данные — через GraphQL <code>POST /graphql</code>
+        Все данные — через GraphQL API · <a href="#welcome">О Pythia</a> ·{' '}
+        <a href="#about/sources">Источники и лицензии</a> ·{' '}
+        <a href="#about/honesty">Как считается честность</a> ·{' '}
+        <a href="#about/limits">Что не умею</a>
       </footer>
     </>
   )
@@ -160,6 +178,7 @@ function SourceScreen({ route }: { route: WebRoute }) {
     <Screen
       key={`${entry.id}?${route.params.toString()}`}
       {...(entry.props?.(route.params) ?? {})}
+      sourceId={entry.id}
     />
   )
 }

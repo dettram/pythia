@@ -1,5 +1,6 @@
 import { useQuery } from '@apollo/client/react'
 import { useMemo } from 'react'
+import type { SourceScreenProps } from '../nav'
 import { MetricCard } from '../components/MetricCard'
 import { OracleEmpty } from '../components/OracleEmpty'
 import { OracleLoader } from '../components/OracleLoader'
@@ -30,10 +31,10 @@ import './oracle-source.css'
  * запроса источников, ниже — панель «Спросить оракула» с примерами вопросов
  * из подписей показателей.
  */
-export function OracleSourceScreen() {
-  // Идентификатор экрана живёт в адресе (#source/forecast); ключ в App.tsx
-  // пересоздаёт экран при новом адресе, поэтому чтения при первом рендере достаточно.
-  const navId = navIdFromHash(window.location.hash)
+export function OracleSourceScreen({ sourceId: sourceIdProp }: SourceScreenProps) {
+  // Источник приходит пропсом из маршрута (App передаёт id активной вкладки):
+  // hash оболочка обновляет после рендера, и чтение его здесь давало прошлый источник.
+  const navId = sourceIdProp ?? navIdFromHash(window.location.hash)
   const sourceId = serverSourceId(navId)
 
   const catalog = useQuery(ORACLE_SOURCE_QUERY)
@@ -50,6 +51,7 @@ export function OracleSourceScreen() {
   const source = info.data?.sources.find((entry) => entry.id === sourceId) ?? null
   const freshness = sourceFreshness(source)
   const failure = catalog.error ? describeError(catalog.error) : null
+  const infoFailure = info.error ? describeError(info.error) : null
 
   return (
     <section className="screen oracle-source" aria-labelledby="oracle-source-title">
@@ -61,9 +63,24 @@ export function OracleSourceScreen() {
       </header>
 
       {failure && (
-        <p className="state state--error" title={failure.detail}>
-          {failure.title}
-        </p>
+        <div className="errorbox">
+          <p className="state state--error" role="alert" title={failure.detail}>
+            {failure.title}
+          </p>
+          <button type="button" className="btn btn--ghost" onClick={() => void catalog.refetch()}>
+            Повторить
+          </button>
+        </div>
+      )}
+      {infoFailure && (
+        <div className="errorbox">
+          <p className="state state--error" role="alert" title={infoFailure.detail}>
+            Свежесть источника не загрузилась: {infoFailure.title}
+          </p>
+          <button type="button" className="btn btn--ghost" onClick={() => void info.refetch()}>
+            Повторить
+          </button>
+        </div>
       )}
       {catalog.loading && <OracleLoader />}
 
@@ -75,7 +92,11 @@ export function OracleSourceScreen() {
       )}
 
       {metrics.length > 0 && (
-        <div className="cards" aria-label={`Показатели источника «${sourceTitleLabel(navId)}»`}>
+        <div
+          className="cards"
+          role="group"
+          aria-label={`Показатели источника «${sourceTitleLabel(navId)}»`}
+        >
           {metrics.map((metric) => (
             <MetricTile key={metric.id} metric={metric} entities={entities} />
           ))}

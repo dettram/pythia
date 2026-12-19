@@ -82,7 +82,7 @@ export function InsightsPanel({ insights }: { insights: Insight[] }) {
           Один запрос · {formatCount(INSIGHT_DOMAINS.length, SOURCE_COUNT_FORMS)}
         </span>
       </div>
-      <div className="chips insights__days" aria-label="День наблюдений">
+      <div className="chips insights__days" role="group" aria-label="День наблюдений">
         {ARCHIVE_DAYS.map((option) => (
           <button
             key={option.daysAgo}
@@ -97,7 +97,7 @@ export function InsightsPanel({ insights }: { insights: Insight[] }) {
       </div>
       {archiveActive && loading && <p className="insights__empty">Читаю архив…</p>}
       {archiveFailure != null && (
-        <p className="state state--error" title={archiveFailure.detail}>
+        <p className="state state--error" role="alert" title={archiveFailure.detail}>
           {archiveFailure.title}
         </p>
       )}

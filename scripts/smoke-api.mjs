@@ -1364,8 +1364,60 @@ async function runShareSmoke() {
     )
     process.exit(1)
   }
+
+  // Ссылка с рамкой выбранного чипа уточнения: страница и OG-карточка считают
+  // ответ по рамке (oracleAnswer) и передают frame в редирект/og:image.
+  const framedQuestion = encodeURIComponent('какая сейчас температура в Минске?')
+  const frameParam = Buffer.from(
+    JSON.stringify({
+      metric: 'weather.temperature',
+      aggregate: 'LAST',
+      period: { kind: 'NOW', days: null, year: null, month: null, weekday: null },
+      entities: {
+        location: ['minsk'],
+        currency: [],
+        country: [],
+        economy: [],
+        fuel: [],
+        project: [],
+        topic: [],
+        team: [],
+      },
+      mode: 'VALUE',
+      direction: null,
+    }),
+    'utf8',
+  ).toString('base64url')
+  const framedShareResponse = await fetch(
+    `${coreBase}/share?q=${framedQuestion}&frame=${frameParam}`,
+    { signal: AbortSignal.timeout(10_000) },
+  )
+  const framedHtml = await framedShareResponse.text()
+  if (
+    !framedShareResponse.ok ||
+    !framedHtml.includes(`&amp;frame=${frameParam}`) ||
+    !framedHtml.includes(`/#ask?q=${framedQuestion}&amp;frame=${frameParam}`) ||
+    !/Температура воздуха/i.test(framedHtml)
+  ) {
+    console.error(
+      `SHARE SMOKE FAILED: /share с frame ответил ${framedShareResponse.status}, нет редиректа/OG с рамкой или ответа по рамке`,
+    )
+    process.exit(1)
+  }
+  const framedOgResponse = await fetch(
+    `${coreBase}/og/answer.svg?q=${framedQuestion}&frame=${frameParam}`,
+    { signal: AbortSignal.timeout(10_000) },
+  )
+  const framedSvg = await framedOgResponse.text()
+  if (!framedOgResponse.ok || !/<svg/i.test(framedSvg) || !/Температура воздуха/i.test(framedSvg)) {
+    console.error(
+      `SHARE SMOKE FAILED: /og/answer.svg с frame ответил ${framedOgResponse.status}, нет SVG ответа по рамке`,
+    )
+    process.exit(1)
+  }
+
   console.log(
-    `share smoke: /share ${shareResponse.status} (${shareHtml.length} Б HTML с OG), /og/answer.svg ${ogResponse.status} (${ogSvg.length} Б SVG)`,
+    `share smoke: /share ${shareResponse.status} (${shareHtml.length} Б HTML с OG), /og/answer.svg ${ogResponse.status} (${ogSvg.length} Б SVG), frame: /share ${framedShareResponse.status} (${framedHtml.length} Б) + /og/answer.svg ${framedOgResponse.status} (${framedSvg.length} Б)`,
   )
 }
 

@@ -8,15 +8,22 @@ import { createContext } from '../context.js'
 import { getDb, getDataUntil, getSourceOverviews, logOracleQuestion } from '../db.js'
 import { commonResolvers } from '../domains/common/resolvers.js'
 import { commonTypeDefs } from '../domains/common/schema.js'
-import { setOraclePlaceMatcher, setOracleStorage } from '../domains/oracle/engine.js'
+import { answerFrame, setOraclePlaceMatcher, setOracleStorage } from '../domains/oracle/engine.js'
 import { matchesQuakeSearch, placeLabel } from '../domains/geo/place.js'
 import { askResolvers } from '../domains/oracle/ask-resolvers.js'
 import { askTypeDefs } from '../domains/oracle/ask-schema.js'
-import { resolveAsk } from '../domains/oracle/ask.js'
-import { renderAnswerSvg, renderShareHtml, shareQuestion } from '../domains/oracle/share.js'
+import { resolveAsk, type Asking } from '../domains/oracle/ask.js'
+import {
+  askingFromFrameAnswer,
+  decodeShareFrame,
+  encodeShareFrame,
+  renderAnswerSvg,
+  renderShareHtml,
+  shareQuestion,
+} from '../domains/oracle/share.js'
 import { oracleHealthResolvers } from '../domains/oracle/health-resolvers.js'
 import { oracleHealthTypeDefs } from '../domains/oracle/health-schema.js'
-import { oracleResolvers } from '../domains/oracle/resolvers.js'
+import { frameFromInput, oracleResolvers } from '../domains/oracle/resolvers.js'
 import { oracleTypeDefs } from '../domains/oracle/schema.js'
 import { listenAsync } from '../listen.js'
 import { installShutdown } from '../shutdown.js'
@@ -111,6 +118,26 @@ function withQuestionJournal(): typeof askResolvers {
   }
 }
 
+/**
+ * Публичный вопрос для /share и /og/answer.svg: валидная рамка выбранного
+ * чипа уточнения считается напрямую через answerFrame, иначе — resolveAsk.
+ */
+async function resolvePublicAsk(
+  question: string,
+  rawFrame: unknown,
+): Promise<{ asking: Asking; frameParam: string | null }> {
+  const frameInput = decodeShareFrame(rawFrame)
+  if (frameInput != null) {
+    try {
+      const answer = await answerFrame(frameFromInput(frameInput))
+      return { asking: askingFromFrameAnswer(answer), frameParam: encodeShareFrame(frameInput) }
+    } catch {
+      // битую рамку не показываем ошибкой — отвечаем по вопросу
+    }
+  }
+  return { asking: await resolveAsk(question), frameParam: null }
+}
+
 async function main() {
   getDb()
 
@@ -145,7 +172,7 @@ async function main() {
       return
     }
     try {
-      const asking = await resolveAsk(question)
+      const shared = await resolvePublicAsk(question, req.query.frame)
       const forwarded = req.get('x-forwarded-proto')?.split(',')[0]?.trim()
       const origin = `${forwarded ?? req.protocol}://${req.get('host') ?? 'localhost'}`
       res.setHeader('Cache-Control', 'no-store')
@@ -153,7 +180,7 @@ async function main() {
       res
         .status(200)
         .type('html')
-        .send(renderShareHtml(question, asking, origin))
+        .send(renderShareHtml(question, shared.asking, origin, shared.frameParam))
     } catch {
       res.redirect(`/#ask?q=${encodeURIComponent(question)}`)
     }
@@ -166,11 +193,11 @@ async function main() {
       return
     }
     try {
-      const asking = await resolveAsk(question)
+      const shared = await resolvePublicAsk(question, req.query.frame)
       res.setHeader('Cache-Control', 'public, max-age=60')
       res.setHeader('X-Content-Type-Options', 'nosniff')
       res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8')
-      res.status(200).send(renderAnswerSvg(question, asking))
+      res.status(200).send(renderAnswerSvg(question, shared.asking))
     } catch {
       res.status(500).type('text/plain').send('карточка не собралась')
     }

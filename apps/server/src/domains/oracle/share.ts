@@ -7,6 +7,8 @@
  */
 
 import type { Asking } from './ask.js'
+import type { OracleAnswer } from './catalog.js'
+import type { FrameInput } from './resolvers.js'
 
 export interface ShareCardModel {
   title: string
@@ -27,6 +29,192 @@ export function shareQuestion(raw: unknown): string | null {
   }
   const trimmed = value.trim().slice(0, MAX_QUESTION)
   return trimmed.length >= 2 ? trimmed : null
+}
+
+const MAX_FRAME = 2048
+
+const FRAME_PERIOD_KINDS = new Set([
+  'NOW',
+  'TODAY',
+  'YESTERDAY',
+  'TOMORROW',
+  'DAY_AFTER_TOMORROW',
+  'LAST_DAYS',
+  'NEXT_DAYS',
+  'WEEKDAY',
+  'WEEKEND',
+  'MONTH',
+  'YEAR',
+])
+const FRAME_AGGREGATES = new Set([
+  'LAST',
+  'AVG',
+  'MAX',
+  'MIN',
+  'COUNT',
+  'SUM',
+  'TOP',
+  'CHANGE',
+  'VS_NORMAL',
+  'BEST_TIME',
+  'COMPARE',
+])
+const FRAME_MODES = new Set(['VALUE', 'RANK', 'COMPARE'])
+const FRAME_ENTITY_KINDS = [
+  'location',
+  'currency',
+  'country',
+  'economy',
+  'fuel',
+  'project',
+  'topic',
+  'team',
+] as const
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function numberOrNull(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+/**
+ * Рамка выбранного чипа уточнения в адресе (`?q=…&frame=…`): тот же формат,
+ * что у web/share.ts — base64url JSON без `__typename`.
+ */
+export function encodeShareFrame(frame: FrameInput): string {
+  const source = {
+    metric: frame.metric,
+    aggregate: frame.aggregate.toUpperCase(),
+    period: {
+      kind: frame.period.kind,
+      days: numberOrNull(frame.period.days),
+      year: numberOrNull(frame.period.year),
+      month: numberOrNull(frame.period.month),
+      weekday: numberOrNull(frame.period.weekday),
+    },
+    entities: Object.fromEntries(
+      FRAME_ENTITY_KINDS.map((kind) => [
+        kind,
+        Array.isArray(frame.entities?.[kind]) ? [...frame.entities[kind]] : [],
+      ]),
+    ),
+    mode: (frame.mode ?? 'VALUE').toUpperCase(),
+    direction:
+      frame.direction == null
+        ? null
+        : frame.direction.toLowerCase() === 'down'
+          ? 'DOWN'
+          : frame.direction.toLowerCase() === 'up'
+            ? 'UP'
+            : null,
+  }
+  return Buffer.from(JSON.stringify(source), 'utf8').toString('base64url')
+}
+
+function normalizeShareFrame(value: unknown): FrameInput | null {
+  if (!isRecord(value)) {
+    return null
+  }
+  const { metric, aggregate, period, entities, mode, direction } = value
+  if (typeof metric !== 'string' || metric.length === 0 || metric.length > 80) {
+    return null
+  }
+  if (typeof aggregate !== 'string' || !FRAME_AGGREGATES.has(aggregate)) {
+    return null
+  }
+  if (typeof mode !== 'string' || !FRAME_MODES.has(mode)) {
+    return null
+  }
+  if (direction !== null && direction !== 'UP' && direction !== 'DOWN') {
+    return null
+  }
+  if (
+    !isRecord(period) ||
+    typeof period.kind !== 'string' ||
+    !FRAME_PERIOD_KINDS.has(period.kind)
+  ) {
+    return null
+  }
+  const list = (kind: (typeof FRAME_ENTITY_KINDS)[number]): string[] => {
+    const source = isRecord(entities) ? entities[kind] : null
+    if (!Array.isArray(source)) {
+      return []
+    }
+    return source.filter(
+      (entry): entry is string =>
+        typeof entry === 'string' && entry.length > 0 && entry.length <= 120,
+    )
+  }
+  return {
+    metric,
+    aggregate,
+    period: {
+      kind: period.kind,
+      days: numberOrNull(period.days),
+      year: numberOrNull(period.year),
+      month: numberOrNull(period.month),
+      weekday: numberOrNull(period.weekday),
+    },
+    entities: {
+      location: list('location'),
+      currency: list('currency'),
+      country: list('country'),
+      economy: list('economy'),
+      fuel: list('fuel'),
+      project: list('project'),
+      topic: list('topic'),
+      team: list('team'),
+    },
+    mode,
+    direction,
+  }
+}
+
+/** Разбор `frame` из query публичной ссылки; битое или чужое значение — null. */
+export function decodeShareFrame(raw: unknown): FrameInput | null {
+  const value = Array.isArray(raw) ? raw[0] : raw
+  if (
+    typeof value !== 'string' ||
+    value.length === 0 ||
+    value.length > MAX_FRAME ||
+    !/^[A-Za-z0-9_-]+$/.test(value)
+  ) {
+    return null
+  }
+  try {
+    const json = Buffer.from(value, 'base64url').toString('utf8')
+    return normalizeShareFrame(JSON.parse(json) as unknown)
+  } catch {
+    return null
+  }
+}
+
+/** Ответ по готовой рамке → форма `Asking` для страницы ссылки и OG-карточки. */
+export function askingFromFrameAnswer(answer: OracleAnswer): Asking {
+  if (answer.status === 'answer') {
+    return {
+      outcome: 'ANSWER',
+      understood: [],
+      answer: { ...answer, status: 'ANSWER' },
+      reason: null,
+      known: [],
+      alternatives: [],
+      frame: null,
+      decision: '{}',
+    }
+  }
+  return {
+    outcome: 'REFUSE',
+    understood: [],
+    answer: null,
+    reason: answer.reason ?? answer.detail,
+    known: [],
+    alternatives: [],
+    frame: null,
+    decision: '{}',
+  }
 }
 
 function clip(text: string, max: number): string {
@@ -87,11 +275,17 @@ export function shareCardModel(question: string, asking: Asking): ShareCardModel
 }
 
 /** Мини-страница для ссылки: OG-разметка для ботов и редирект в приложение. */
-export function renderShareHtml(question: string, asking: Asking, origin: string): string {
+export function renderShareHtml(
+  question: string,
+  asking: Asking,
+  origin: string,
+  frameParam: string | null = null,
+): string {
   const model = shareCardModel(question, asking)
-  const target = `/#ask?q=${encodeURIComponent(question)}`
-  const ogImage = `${origin}/og/answer.svg?q=${encodeURIComponent(question)}`
-  const canonical = `${origin}/share?q=${encodeURIComponent(question)}`
+  const frameQuery = frameParam == null ? '' : `&frame=${encodeURIComponent(frameParam)}`
+  const target = `/#ask?q=${encodeURIComponent(question)}${frameQuery}`
+  const ogImage = `${origin}/og/answer.svg?q=${encodeURIComponent(question)}${frameQuery}`
+  const canonical = `${origin}/share?q=${encodeURIComponent(question)}${frameQuery}`
   const esc = escapeHtml
   return `<!doctype html>
 <html lang="ru">

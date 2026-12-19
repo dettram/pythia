@@ -5,9 +5,14 @@ import type { OracleFrameInput } from './graphql/oracle'
  * человека в приложение. Функция чистая — origin передаётся явно (в UI —
  * window.location.origin), поэтому проверяется тестом без DOM.
  */
-export function shareUrl(question: string, origin: string): string {
+export function shareUrl(
+  question: string,
+  origin: string,
+  frame?: OracleFrameInput | null,
+): string {
   const base = origin.replace(/\/+$/, '')
-  return `${base}/share?q=${encodeURIComponent(question.trim())}`
+  const plain = `${base}/share?q=${encodeURIComponent(question.trim())}`
+  return frame == null ? plain : `${plain}&frame=${encodeAskFrame(frame)}`
 }
 
 /** Адрес приложения для того же вопроса (редирект со страницы /share). */

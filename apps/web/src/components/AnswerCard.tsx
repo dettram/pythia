@@ -195,7 +195,7 @@ function AskingCard({
           <p className="answer__value answer__value--empty">Оракул пока не знает</p>
           {view.reason != null && <p className="answer__detail">{view.reason}</p>}
           {view.known.length > 0 && <p className="answer__known">Знает: {knownLine(view.known)}</p>}
-          {question.length > 0 && <ShareRow question={question} />}
+          {question.length > 0 && <ShareRow question={question} frame={pickedFrame} />}
         </section>
         {showChips && <ChipsRow chips={chips} onChoose={choose} />}
       </>
@@ -294,18 +294,18 @@ function AnswerSection({
         <a className="answer__link" href={answer.href}>
           Показать данные
         </a>
-        {question.length > 0 && <ShareButton question={question} />}
+        {question.length > 0 && <ShareButton question={question} frame={frame} />}
       </div>
       {question.length > 0 && <FeedbackForm question={question} frame={frame} />}
     </section>
   )
 }
 
-/** Кнопка публичной ссылки: /share?q=… с OG-карточкой и переходом в ответ. */
-function ShareButton({ question }: { question: string }) {
+/** Кнопка публичной ссылки: /share?q=… (и frame выбранного чипа) с OG-карточкой. */
+function ShareButton({ question, frame = null }: { question: string; frame?: OracleFrame | null }) {
   const [status, setStatus] = useState<'idle' | 'copied' | 'error'>('idle')
   const copy = () => {
-    const url = shareUrl(question, window.location.origin)
+    const url = shareUrl(question, window.location.origin, frame)
     const finish = (ok: boolean) => {
       setStatus(ok ? 'copied' : 'error')
       if (!ok) {
@@ -332,10 +332,10 @@ function ShareButton({ question }: { question: string }) {
   )
 }
 
-function ShareRow({ question }: { question: string }) {
+function ShareRow({ question, frame = null }: { question: string; frame?: OracleFrame | null }) {
   return (
     <div className="answer__actions">
-      <ShareButton question={question} />
+      <ShareButton question={question} frame={frame} />
     </div>
   )
 }

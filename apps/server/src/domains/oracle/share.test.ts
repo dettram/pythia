@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 
 import type { Asking } from './ask.js'
 import {
+  askingFromFrameAnswer,
+  decodeShareFrame,
+  encodeShareFrame,
   escapeHtml,
   renderAnswerSvg,
   renderShareHtml,
@@ -9,6 +12,25 @@ import {
   shareQuestion,
   wrapSvgText,
 } from './share.js'
+import type { FrameInput } from './resolvers.js'
+
+const FRAME: FrameInput = {
+  metric: 'macro.population',
+  aggregate: 'LAST',
+  period: { kind: 'NOW', days: null, year: null, month: null, weekday: null },
+  entities: {
+    country: ['POL'],
+    location: [],
+    currency: [],
+    economy: [],
+    fuel: [],
+    project: [],
+    topic: [],
+    team: [],
+  },
+  mode: 'VALUE',
+  direction: null,
+}
 
 const answered: Asking = {
   outcome: 'ANSWER',
@@ -85,5 +107,70 @@ describe('ссылка на ответ и OG-карточка', () => {
     expect(lines).toHaveLength(2)
     expect(lines.every((line) => line.length <= 20)).toBe(true)
     expect(escapeHtml('a & b < c')).toBe('a &amp; b &lt; c')
+  })
+
+  it('рамка выбранного чипа в ссылке: кодирование, разбор и отказ битой', () => {
+    const encoded = encodeShareFrame(FRAME)
+    expect(encoded).toMatch(/^[A-Za-z0-9_-]+$/)
+    expect(decodeShareFrame(encoded)).toEqual(FRAME)
+    expect(decodeShareFrame([encoded])).toEqual(FRAME)
+    expect(decodeShareFrame(null)).toBeNull()
+    expect(decodeShareFrame('')).toBeNull()
+    expect(decodeShareFrame('не base64!')).toBeNull()
+    expect(decodeShareFrame(encoded + 'A')).toBeNull()
+    const tampered = (value: unknown): FrameInput | null =>
+      decodeShareFrame(Buffer.from(JSON.stringify(value), 'utf8').toString('base64url'))
+    expect(tampered({ ...FRAME, period: { kind: 'NO_SUCH' } })).toBeNull()
+    expect(tampered({ ...FRAME, aggregate: 'DROP TABLE' })).toBeNull()
+    expect(tampered({ ...FRAME, metric: '' })).toBeNull()
+    expect(tampered({ ...FRAME, entities: { country: ['POL'], team: ['arsenal'] } })).toEqual({
+      ...FRAME,
+      entities: { ...FRAME.entities, team: ['arsenal'] },
+    })
+  })
+
+  it('share HTML с рамкой: редирект и og:image несут frame, canonical тоже', () => {
+    const encoded = encodeShareFrame(FRAME)
+    const framed: Asking = {
+      ...answered,
+      answer: { ...answered.answer!, status: 'ANSWER', value: '36,4 млн', unit: 'чел.' },
+    }
+    const html = renderShareHtml(
+      'сколько людей в Польше?',
+      framed,
+      'https://pythia.example',
+      encoded,
+    )
+    expect(html).toContain(`&amp;frame=${encoded}`)
+    expect(html).toContain(`location.replace("/#ask?q=`)
+    expect(html).toContain(`frame=${encoded}`)
+    expect(html).toContain('36,4 млн')
+  })
+
+  it('askingFromFrameAnswer: ответ и честный отказ по рамке', () => {
+    const ok = askingFromFrameAnswer({
+      status: 'answer',
+      value: '36,4 млн',
+      unit: 'чел.',
+      label: 'Население',
+      detail: 'по стране: Польша',
+      meta: 'World Bank · данные 2025',
+      href: '#source/worldbank',
+    })
+    expect(ok.outcome).toBe('ANSWER')
+    expect(ok.answer?.status).toBe('ANSWER')
+    expect(ok.answer?.value).toBe('36,4 млн')
+    const refusedByFrame = askingFromFrameAnswer({
+      status: 'unknown',
+      value: '',
+      label: 'Население',
+      detail: 'за этот период данных нет',
+      meta: '',
+      href: '',
+      reason: 'данных нет',
+    })
+    expect(refusedByFrame.outcome).toBe('REFUSE')
+    expect(refusedByFrame.answer).toBeNull()
+    expect(refusedByFrame.reason).toBe('данных нет')
   })
 })

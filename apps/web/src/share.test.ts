@@ -35,6 +35,15 @@ describe('ссылка на ответ', () => {
     )
   })
 
+  it('shareUrl с рамкой выбранного чипа добавляет frame и не ломает q', () => {
+    const url = shareUrl('сколько людей в Польше?', 'https://pythia.example/', FRAME)
+    const parsed = new URL(url)
+    expect(parsed.pathname).toBe('/share')
+    expect(parsed.searchParams.get('q')).toBe('сколько людей в Польше?')
+    expect(decodeAskFrame(parsed.searchParams.get('frame'))).toEqual(FRAME)
+    expect(shareUrl('сколько людей в Польше?', 'https://pythia.example/')).not.toContain('frame=')
+  })
+
   it('askHash с рамкой выбранного чипа: frame кодируется и разбирается обратно', () => {
     const hash = askHash('сколько людей в Польше?', FRAME)
     expect(hash.startsWith('#ask?q=')).toBe(true)

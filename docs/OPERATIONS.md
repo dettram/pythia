@@ -104,6 +104,7 @@ pnpm bi:check      # проверка реестра BI перед подклю�
 pnpm benchmark     # замер latency и rps (BENCH_LABEL, BENCH_BYPASS_CACHE=1)
 pnpm demo:resilience   # отказ источника → изоляция → размыкатель → выздоровление
 pnpm oracle:weekly     # сводка журнала вопросов за 7 дней и топ-20 молчаний → reports/femida/weekly.md (--days N, --out путь)
+pnpm oracle:mcp        # MCP-сервер оракула по stdio (JSON-RPC 2.0): oracle_catalog, oracle_ask, oracle_answer
 pnpm demo:ratelimit    # вспуск нагрузки → 429
 ```
 

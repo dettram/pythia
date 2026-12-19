@@ -87,10 +87,10 @@ describe('MCP оракула: протокол и список инструме�
     expect(ping.result).toEqual({})
   })
 
-  it('tools/list отдаёт три инструмента только для чтения', async () => {
+  it('tools/list отдаёт четыре инструмента только для чтения', async () => {
     const response = await rpc({ jsonrpc: '2.0', id: 4, method: 'tools/list' })
     const names = (rec(response.result).tools as Array<{ name: string }>).map((tool) => tool.name)
-    expect(names).toEqual(['oracle_catalog', 'oracle_ask', 'oracle_answer'])
+    expect(names).toEqual(['oracle_catalog', 'oracle_ask', 'oracle_answer', 'oracle_health'])
     expect(ORACLE_MCP_TOOLS.every((tool) => tool.inputSchema.type === 'object')).toBe(true)
   })
 
@@ -200,6 +200,25 @@ describe('MCP оракула: инструменты', () => {
       expect(result.isError, label).toBe(true)
       expect(result.text, label).toContain(fragment)
     }
+  })
+
+  it('oracle_health: самопроверка и счётчики вопросов без путей и SQL', async () => {
+    const { parsed, isError, text } = await callTool('oracle_health')
+    expect(isError).toBe(false)
+    expect(parsed).not.toBeNull()
+    expect(typeof parsed?.checked).toBe('boolean')
+    expect(typeof parsed?.total).toBe('number')
+    expect(typeof parsed?.answered).toBe('number')
+    expect(Array.isArray(parsed?.slow)).toBe(true)
+    const questions = parsed?.questions as Record<string, unknown>
+    expect(typeof questions?.total).toBe('number')
+    expect(typeof questions?.unanswered).toBe('number')
+    expect(text).not.toContain('pythia.db')
+    expect(text).not.toMatch(/SELECT|INSERT|UPDATE|DELETE/i)
+    expect(text).not.toContain('C:\\\\')
+    const extra = await callTool('oracle_health', { sql: 'SELECT 1' })
+    expect(extra.isError).toBe(true)
+    expect(extra.text).toContain('не поддерживается')
   })
 
   it('oracle_answer: пересчёт по структурной рамке даёт значение и пояснение', async () => {

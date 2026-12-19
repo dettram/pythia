@@ -5,6 +5,7 @@
  * возвращаются как есть.
  */
 
+import { countOracleQuestions, getLastOracleCheckRun } from '../../db.js'
 import { answerFrame } from './engine.js'
 import { resolveAsk } from './ask.js'
 import { catalogForGraphQL, type OracleAnswer } from './catalog.js'
@@ -144,6 +145,12 @@ export const ORACLE_MCP_TOOLS: readonly OracleMcpToolDefinition[] = [
       required: ['frame'],
       additionalProperties: false,
     },
+  },
+  {
+    name: 'oracle_health',
+    description:
+      'Самопроверка оракула после последнего сбора (как oracleHealth): была ли проверка, когда, сколько рамок отвечено / неизвестно / ошибок, среднее и максимальное время, топ-5 медленных рамок, число вопросов и вопросов без ответа. Только чтение.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   },
 ]
 
@@ -306,6 +313,32 @@ async function executeTool(name: string, rawArguments: unknown): Promise<unknown
     const frame = frameFromInput(frameOrInputError(args.frame, 'frame'))
     return answerPayload(await answerFrame(frame))
   }
+  if (name === 'oracle_health') {
+    const args = emptyArguments(rawArguments)
+    rejectUnknownKeys(args, [], 'arguments')
+    const run = getLastOracleCheckRun()
+    const questions = countOracleQuestions()
+    return {
+      checked: run != null,
+      ranAt: run?.ranAt ?? null,
+      prevCheckAt: run?.prevCheckAt ?? null,
+      total: run?.total ?? 0,
+      answered: run?.answered ?? 0,
+      unknown: run?.unknown ?? 0,
+      errors: run?.errors ?? 0,
+      avgMs: run?.avgMs ?? null,
+      maxMs: run?.maxMs ?? null,
+      slow: (run?.slow ?? []).map((entry) => ({
+        metric: entry.metric,
+        aggregate: entry.aggregate.toUpperCase(),
+        status:
+          entry.status === 'answer' ? 'ANSWER' : entry.status === 'error' ? 'ERROR' : 'UNKNOWN',
+        ms: entry.ms,
+      })),
+      questions: { total: questions.total, unanswered: questions.unanswered },
+      note: 'Самопроверка после последнего сбора; числа считает код без LLM, источник — журнал oracle_checks.',
+    }
+  }
   throw new OracleMcpInputError(`Инструмент «${name}» не найден`)
 }
 
@@ -374,7 +407,7 @@ export async function handleOracleMcpMessage(
         capabilities: { tools: {} },
         serverInfo: { ...ORACLE_MCP_SERVER_INFO },
         instructions:
-          'Детерминированный оракул Pythia (Femida): oracle_catalog — показатели, сущности и примеры; oracle_ask — вопрос словами (follow-up через previousFrame = frame прошлого ответа); oracle_answer — пересчёт по готовой рамке. Числа считает код без LLM; честный отказ и источник возвращаются как есть.',
+          'Детерминированный оракул Pythia (Femida): oracle_catalog — показатели, сущности и примеры; oracle_ask — вопрос словами (follow-up через previousFrame = frame прошлого ответа); oracle_answer — пересчёт по готовой рамке; oracle_health — самопроверка после последнего сбора. Числа считает код без LLM; честный отказ и источник возвращаются как есть.',
       })
     }
     if (method === 'ping') {

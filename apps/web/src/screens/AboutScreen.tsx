@@ -45,7 +45,7 @@ export function AboutScreen({ topic }: { topic: string | null | undefined }) {
   const active = normalizeAboutTopic(topic)
 
   return (
-    <div className="about">
+    <div className={`about about--${active}`}>
       <a className="about__back" href="#welcome">
         ← На главную
       </a>
@@ -220,7 +220,7 @@ function HonestyTopic() {
       )}
       {health != null && health.checked && (
         <>
-          <div className="welcome__honesty">
+          <div className="about__facts">
             <div className="about__fact">
               <span className="about__fact-label">Рамок проверено</span>
               <span className="about__fact-value">{numberFormat.format(health.total)}</span>

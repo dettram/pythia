@@ -157,10 +157,23 @@ export function App() {
       </main>
 
       <footer className="footer">
-        Все данные — через GraphQL API · <a href="#welcome">О Pythia</a> ·{' '}
-        <a href="#about/sources">Источники и лицензии</a> ·{' '}
-        <a href="#about/honesty">Как считается честность</a> ·{' '}
-        <a href="#about/limits">Что не умею</a>
+        <div className="footer__inner">
+          <div className="footer__brand">
+            <ThetaMark className="footer__mark" />
+            <div className="footer__about">
+              <p className="footer__lead">Оракул над данными</p>
+              <p className="footer__note">
+                Все данные — через GraphQL API · 17 открытых источников
+              </p>
+            </div>
+          </div>
+          <nav className="footer__nav" aria-label="О Pythia и доверие">
+            <a href="#welcome">О Pythia</a>
+            <a href="#about/sources">Источники и лицензии</a>
+            <a href="#about/honesty">Как считается честность</a>
+            <a href="#about/limits">Что не умею</a>
+          </nav>
+        </div>
       </footer>
     </>
   )

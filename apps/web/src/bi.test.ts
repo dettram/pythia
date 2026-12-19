@@ -27,6 +27,7 @@ import {
   defaultPeriodForMetric,
   dimensionLabel,
   dimensionValueLabel,
+  drillCellLabel,
   draftFromDashboard,
   draftSignature,
   drillRowsNote,
@@ -409,6 +410,13 @@ describe('каталог', () => {
     expect(filterChipLabel({ dimension: 'region', values: ['minsk', 'warsaw'] }, catalog)).toBe(
       'Регион: Минск, Варшава',
     )
+  })
+
+  it('ячейка детализации: код измерения → подпись, прочие колонки как есть', () => {
+    expect(drillCellLabel('region', 'minsk', catalog)).toBe('Минск')
+    expect(drillCellLabel('region', 'неизвестный', catalog)).toBe('неизвестный')
+    expect(drillCellLabel('amount', 17500, catalog)).toBe('17500')
+    expect(drillCellLabel('region', null, catalog)).toBe('')
   })
 
   it('каноническое значение ищется по подписи и по значению', () => {

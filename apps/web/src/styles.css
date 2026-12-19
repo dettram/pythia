@@ -1777,6 +1777,16 @@ a.row__main:hover .row__title {
   grid-template-columns: 130px 140px 110px 120px 1fr;
 }
 
+.wtable__head--sources,
+.wtable__row--sources {
+  grid-template-columns: minmax(170px, 1.4fr) minmax(140px, 1.2fr) 100px 110px 120px;
+}
+
+.monitor-src__name {
+  color: var(--text-max);
+  font-weight: 600;
+}
+
 .wdate {
   font-family: var(--mono);
   font-size: 13px;
@@ -2201,6 +2211,11 @@ a.row__main:hover .row__title {
   .wtable__head--subgraphs,
   .wtable__row--subgraphs {
     min-width: 520px;
+  }
+
+  .wtable__head--sources,
+  .wtable__row--sources {
+    min-width: 640px;
   }
 
   .wtable__head--air,

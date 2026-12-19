@@ -271,19 +271,27 @@ export function EnergyScreen() {
       )}
 
       {data && intervals.length > 0 && (
-        <div className="wtable">
-          <div className="wtable__head wtable__head--carbon">
-            <span>Начало (UTC)</span>
-            <span>Прогноз</span>
-            <span>Факт</span>
-            <span>Индекс</span>
+        <div className="wtable" role="table" aria-label="Углеродоёмкость по получасовым интервалам">
+          <div className="wtable__head wtable__head--carbon" role="row">
+            <span role="columnheader">Начало (UTC)</span>
+            <span role="columnheader">Прогноз</span>
+            <span role="columnheader">Факт</span>
+            <span role="columnheader">Индекс</span>
           </div>
           {intervals.map((entry) => (
-            <div key={entry.id} className="wtable__row wtable__row--carbon">
-              <span className="wdate">{formatLocationTime(entry.intervalFrom) ?? '—'}</span>
-              <span>{entry.forecast == null ? '—' : numberFormat.format(entry.forecast)}</span>
-              <span>{entry.actual == null ? '—' : numberFormat.format(entry.actual)}</span>
-              <span className={carbonIndexClass(entry.index)}>{carbonIndexLabel(entry.index)}</span>
+            <div key={entry.id} className="wtable__row wtable__row--carbon" role="row">
+              <span className="wdate" role="cell">
+                {formatLocationTime(entry.intervalFrom) ?? '—'}
+              </span>
+              <span role="cell">
+                {entry.forecast == null ? '—' : numberFormat.format(entry.forecast)}
+              </span>
+              <span role="cell">
+                {entry.actual == null ? '—' : numberFormat.format(entry.actual)}
+              </span>
+              <span className={carbonIndexClass(entry.index)} role="cell">
+                {carbonIndexLabel(entry.index)}
+              </span>
             </div>
           ))}
         </div>

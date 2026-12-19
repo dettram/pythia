@@ -533,6 +533,20 @@ export function dimensionValueLabel(
   return found?.label ?? value
 }
 
+/** Ячейка детализации BI: код измерения (`moscow`) → подпись каталога («Москва»); иначе как есть. */
+export function drillCellLabel(
+  columnId: string,
+  raw: unknown,
+  catalog: Pick<BiCatalog, 'dimensions'> | null | undefined,
+): string {
+  if (raw == null) {
+    return ''
+  }
+  const text = String(raw)
+  const dimension = catalog?.dimensions.find((entry) => entry.id === columnId)
+  return dimension?.values.find((entry) => entry.value === text)?.label ?? text
+}
+
 /** Подпись фильтра для чипа: «Регион: Минск, Варшава». */
 export function filterChipLabel(
   filter: BiFilterInput,

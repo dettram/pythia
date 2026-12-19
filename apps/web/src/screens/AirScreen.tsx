@@ -224,23 +224,37 @@ export function AirScreen({ initialSearch = '' }: { initialSearch?: string }) {
       )}
 
       {data && observations.length > 0 && (
-        <div className="wtable">
-          <div className="wtable__head wtable__head--air">
-            <span>Час (местное время)</span>
-            <span className="wnum">Индекс</span>
-            <span className="wnum">PM2,5, мкг/м³</span>
-            <span className="wnum">PM10, мкг/м³</span>
-            <span>Локация</span>
+        <div className="wtable" role="table" aria-label="Качество воздуха по часам">
+          <div className="wtable__head wtable__head--air" role="row">
+            <span role="columnheader">Час (местное время)</span>
+            <span className="wnum" role="columnheader">
+              Индекс
+            </span>
+            <span className="wnum" role="columnheader">
+              PM2,5, мкг/м³
+            </span>
+            <span className="wnum" role="columnheader">
+              PM10, мкг/м³
+            </span>
+            <span role="columnheader">Локация</span>
           </div>
           {observations.map((entry) => (
-            <div key={entry.id} className="wtable__row wtable__row--air">
-              <span className="wdate">{formatLocationTime(entry.observedAt) ?? '—'}</span>
-              <span className={`${airAqiClass(entry.europeanAqi)} wnum`}>
+            <div key={entry.id} className="wtable__row wtable__row--air" role="row">
+              <span className="wdate" role="cell">
+                {formatLocationTime(entry.observedAt) ?? '—'}
+              </span>
+              <span className={`${airAqiClass(entry.europeanAqi)} wnum`} role="cell">
                 {entry.europeanAqi == null ? '—' : numberFormat.format(entry.europeanAqi)}
               </span>
-              <span className="wnum">{formatFraction(entry.pm25, 1)}</span>
-              <span className="wnum">{formatFraction(entry.pm10, 1)}</span>
-              <span className="wloc">{locationLabel(entry.location.name)}</span>
+              <span className="wnum" role="cell">
+                {formatFraction(entry.pm25, 1)}
+              </span>
+              <span className="wnum" role="cell">
+                {formatFraction(entry.pm10, 1)}
+              </span>
+              <span className="wloc" role="cell">
+                {locationLabel(entry.location.name)}
+              </span>
             </div>
           ))}
         </div>

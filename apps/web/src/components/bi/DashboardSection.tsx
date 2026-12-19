@@ -900,7 +900,7 @@ export function DashboardSection({
         </>
       )}
 
-      {drill != null && <DrillDialog request={drill} onClose={closeDrill} />}
+      {drill != null && <DrillDialog request={drill} catalog={catalog} onClose={closeDrill} />}
     </section>
   )
 }

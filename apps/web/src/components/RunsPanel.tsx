@@ -1,6 +1,7 @@
 import { useQuery } from '@apollo/client/react'
 import { useState } from 'react'
 import { OracleLoader } from './OracleLoader'
+import { useOverflowX } from './bi/useOverflowX'
 import { describeError } from '../errors'
 import { formatDataUntil, formatDuration, formatRelativeTime, numberFormat } from '../format'
 import { isOverloadWaiting } from '../graphql/retry'
@@ -40,6 +41,7 @@ export function RunsPanel({ running }: { running: boolean }) {
 
   const failure = error ? describeError(error) : null
   const runs = data?.runs.items ?? []
+  const wrap = useOverflowX<HTMLDivElement>(runs.length > 0)
   const totals: Record<RunFilterId, number> | null = data
     ? {
         all: data.allRuns.total,
@@ -80,17 +82,29 @@ export function RunsPanel({ running }: { running: boolean }) {
         <p className="panel__note">Запусков с таким фильтром ещё не было.</p>
       )}
       {runs.length > 0 && (
-        <div className="runs-scroll">
-          <div className="runs-table">
-            <div className="runs-head" aria-hidden="true">
-              <span>Источник</span>
-              <span>Статус</span>
-              <span>Когда</span>
-              <span className="runs-head__num">Длительность</span>
-              <span className="runs-head__num">Новых</span>
-              <span className="runs-head__num">Обновлено</span>
+        <div
+          ref={wrap.ref}
+          className="runs-scroll"
+          tabIndex={wrap.overflows ? 0 : undefined}
+          role={wrap.overflows ? 'region' : undefined}
+          aria-label={wrap.overflows ? 'Журнал сборов, прокручивается по горизонтали' : undefined}
+        >
+          <div className="runs-table" role="table" aria-label="Запуски сбора">
+            <div className="runs-head" role="row">
+              <span role="columnheader">Источник</span>
+              <span role="columnheader">Статус</span>
+              <span role="columnheader">Когда</span>
+              <span className="runs-head__num" role="columnheader">
+                Длительность
+              </span>
+              <span className="runs-head__num" role="columnheader">
+                Новых
+              </span>
+              <span className="runs-head__num" role="columnheader">
+                Обновлено
+              </span>
             </div>
-            <ul className="rows">
+            <ul className="rows" role="rowgroup">
               {runs.map((run) => (
                 <RunsRow key={run.id} run={run} />
               ))}
@@ -107,18 +121,35 @@ function RunsRow({ run }: { run: SourceRunItem }) {
   const time = formatRelativeTime(run.startedAt) ?? '—'
   const until = formatDataUntil(run.source.dataUntil)
   return (
-    <li className="runs-row">
-      <span className="runs-row__source" title={until ? `данные до ${until}` : undefined}>
+    <li className="runs-row" role="row">
+      <span
+        className="runs-row__source"
+        role="cell"
+        title={until ? `данные до ${until}` : undefined}
+      >
         <span className="runs-row__name">{run.source.name}</span>
+        {until != null && <span className="vh">, данные до {until}</span>}
       </span>
-      <span className={`badge badge--${run.status.toLowerCase()}`}>
+      <span className={`badge badge--${run.status.toLowerCase()}`} role="cell">
         {SOURCE_STATUS_LABELS[run.status] ?? run.status}
       </span>
-      <span className="runs-row__time">{time}</span>
-      <span className="runs-row__num">{formatDuration(run.durationMs)}</span>
-      <span className="runs-row__num">{numberFormat.format(run.inserted)}</span>
-      <span className="runs-row__num">{numberFormat.format(run.updated)}</span>
-      {run.error && <span className="runs-row__error">{run.error}</span>}
+      <span className="runs-row__time" role="cell">
+        {time}
+      </span>
+      <span className="runs-row__num" role="cell">
+        {formatDuration(run.durationMs)}
+      </span>
+      <span className="runs-row__num" role="cell">
+        {numberFormat.format(run.inserted)}
+      </span>
+      <span className="runs-row__num" role="cell">
+        {numberFormat.format(run.updated)}
+      </span>
+      {run.error && (
+        <span className="runs-row__error" role="cell">
+          {run.error}
+        </span>
+      )}
     </li>
   )
 }

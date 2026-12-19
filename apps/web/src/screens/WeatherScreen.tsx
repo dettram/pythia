@@ -239,31 +239,47 @@ export function WeatherScreen() {
       )}
 
       {data && observations.length > 0 && (
-        <div className="wtable">
-          <div className="wtable__head">
-            <span>Час (местное время)</span>
-            <span className="wnum">Температура</span>
-            <span className="wnum">Влажность</span>
-            <span className="wnum">Осадки</span>
-            <span className="wnum">Ветер</span>
-            <span>Локация</span>
+        <div className="wtable" role="table" aria-label="Погода по часам">
+          <div className="wtable__head" role="row">
+            <span role="columnheader">Час (местное время)</span>
+            <span className="wnum" role="columnheader">
+              Температура
+            </span>
+            <span className="wnum" role="columnheader">
+              Влажность
+            </span>
+            <span className="wnum" role="columnheader">
+              Осадки
+            </span>
+            <span className="wnum" role="columnheader">
+              Ветер
+            </span>
+            <span role="columnheader">Локация</span>
           </div>
           {observations.map((entry) => (
-            <div key={`${entry.location.name}-${entry.observedAt}`} className="wtable__row">
-              <span className="wdate">{formatLocationTime(entry.observedAt) ?? '—'}</span>
-              <span className={`${temperatureClass(entry.temperature)} wnum`}>
+            <div
+              key={`${entry.location.name}-${entry.observedAt}`}
+              className="wtable__row"
+              role="row"
+            >
+              <span className="wdate" role="cell">
+                {formatLocationTime(entry.observedAt) ?? '—'}
+              </span>
+              <span className={`${temperatureClass(entry.temperature)} wnum`} role="cell">
                 {formatTemperature(entry.temperature)}
               </span>
-              <span className="wnum">
+              <span className="wnum" role="cell">
                 {entry.humidity == null ? '—' : `${formatFraction(entry.humidity, 0)} %`}
               </span>
-              <span className="wnum">
+              <span className="wnum" role="cell">
                 {entry.precipitation == null ? '—' : `${formatFraction(entry.precipitation, 1)} мм`}
               </span>
-              <span className="wnum">
+              <span className="wnum" role="cell">
                 {entry.windSpeed == null ? '—' : `${formatFraction(entry.windSpeed, 1)} м/с`}
               </span>
-              <span className="wloc">{locationLabel(entry.location.name)}</span>
+              <span className="wloc" role="cell">
+                {locationLabel(entry.location.name)}
+              </span>
             </div>
           ))}
         </div>

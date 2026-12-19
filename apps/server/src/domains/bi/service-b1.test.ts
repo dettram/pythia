@@ -425,7 +425,7 @@ describe('BiService B2: RLS/CLS-политики', () => {
     const regionIndex = drill.columns.findIndex((column) => column.id === 'region')
     expect(regionIndex).toBeGreaterThanOrEqual(0)
     expect(drill.rows.length).toBeGreaterThan(0)
-    expect(new Set(drill.rows.map((row) => row[regionIndex]))).toEqual(new Set(['Москва']))
+    expect(new Set(drill.rows.map((row) => row[regionIndex]))).toEqual(new Set(['moscow']))
   })
 
   it('скрытые колонки закрывают показатель, детализацию и SQL для роли', () => {
@@ -650,7 +650,7 @@ describe('BiService B1: дашборды, пульс и drill-down', () => {
     expect(limited.provenance.sql).not.toContain('moscow')
     expect(limited.provenance.params).toContain('moscow')
     const regionIndex = limited.columns.findIndex((column) => column.id === 'region')
-    expect(limited.rows.every((row) => row[regionIndex] === 'Москва')).toBe(true)
+    expect(limited.rows.every((row) => row[regionIndex] === 'moscow')).toBe(true)
 
     const bad = service.drill({ ...input, metric: 'nope' }, LOCAL_OWNER, 10)
     expect(bad.status).toBe('unknown')

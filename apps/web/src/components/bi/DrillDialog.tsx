@@ -1,10 +1,10 @@
 import { createPortal } from 'react-dom'
 import { useQuery } from '@apollo/client/react'
 import { useEffect, useId, useRef } from 'react'
-import { biFileName, cellText, drillRowsNote, rowsToObjects } from '../../bi'
+import { biFileName, cellText, drillCellLabel, drillRowsNote, rowsToObjects } from '../../bi'
 import { describeError } from '../../errors'
 import { csvBlob, jsonBlob, saveBlob } from '../../export'
-import { BI_DRILL_QUERY, type BiQueryInput } from '../../graphql/bi'
+import { BI_DRILL_QUERY, type BiCatalog, type BiQueryInput } from '../../graphql/bi'
 import { OracleLoader } from '../OracleLoader'
 import { useOverflowX } from './useOverflowX'
 
@@ -25,7 +25,15 @@ const FOCUSABLE =
  * role="dialog", закрытием по Escape и кнопке, удержанием фокуса; выгрузка
  * CSV/JSON и раскрываемый SQL с параметрами (для проверки ответа).
  */
-export function DrillDialog({ request, onClose }: { request: DrillRequest; onClose: () => void }) {
+export function DrillDialog({
+  request,
+  catalog,
+  onClose,
+}: {
+  request: DrillRequest
+  catalog: BiCatalog | null
+  onClose: () => void
+}) {
   const titleId = useId()
   const dialogRef = useRef<HTMLDivElement>(null)
   const restoreRef = useRef<HTMLElement | null>(null)
@@ -210,7 +218,7 @@ export function DrillDialog({ request, onClose }: { request: DrillRequest; onClo
                           <tr key={rowIndex}>
                             {result.columns.map((column, columnIndex) => (
                               <td key={`${column.id}-${columnIndex}`}>
-                                {cellText(row[columnIndex])}
+                                {cellText(drillCellLabel(column.id, row[columnIndex], catalog))}
                               </td>
                             ))}
                           </tr>

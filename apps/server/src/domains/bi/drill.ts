@@ -152,23 +152,10 @@ export function drillBiQuery(
     const rawTotal = countRow?.c == null ? 0 : Number(countRow.c)
     const total = Number.isFinite(rawTotal) ? Math.max(0, Math.trunc(rawTotal)) : 0
     const rawRows = source.all<Record<string, unknown>>(selectSql, selectParams)
-    // Коды измерений в строках показываем подписями реестра: «moscow» → «Москва».
-    const labelsByColumn = new Map<string, Map<string, string>>()
-    for (const dim of def.dimensions) {
-      if (dim.source !== sourceDef.id) {
-        continue
-      }
-      const map = new Map(dim.values.map((entry) => [entry.value, entry.label]))
-      labelsByColumn.set(dim.column, map)
-    }
     const rows = rawRows.map((row) =>
       visible.map((column) => {
         const value = row[column]
-        if (value == null) {
-          return ''
-        }
-        const raw = String(value)
-        return labelsByColumn.get(column)?.get(raw) ?? raw
+        return value == null ? '' : String(value)
       }),
     )
     const columns = visible.map((column) => ({

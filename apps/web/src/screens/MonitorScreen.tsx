@@ -4,9 +4,18 @@ import { MetricCard } from '../components/MetricCard'
 import { OracleEmpty } from '../components/OracleEmpty'
 import { OracleLoader } from '../components/OracleLoader'
 import { describeError } from '../errors'
-import { formatCompact, formatCount, formatFraction, numberFormat } from '../format'
-import { dbStatusLabel, operationLabel, subgraphLabel } from '../labels'
+import {
+  formatCompact,
+  formatCount,
+  formatDataUntil,
+  formatFraction,
+  formatTimeAgo,
+  numberFormat,
+} from '../format'
+import { dbStatusLabel, operationLabel, sourcePurposeLabel, subgraphLabel } from '../labels'
+import { ABOUT_SOURCES_QUERY } from '../graphql/about'
 import { GATEWAY_MONITORING_QUERY, LIVE_CONTEXT } from '../graphql/queries'
+import { SOURCE_STATUS_LABELS } from '../sources'
 
 const SUBGRAPH_STATUS: Record<string, { label: string; tone: string }> = {
   ok: { label: 'в порядке', tone: 'ok' },
@@ -30,6 +39,9 @@ export function MonitorScreen() {
   })
   const monitoring = data?.gatewayMonitoring ?? null
   const failure = error ? describeError(error) : null
+  const sourcesQuery = useQuery(ABOUT_SOURCES_QUERY)
+  const sources = sourcesQuery.data?.sources ?? []
+  const sourcesFailure = sourcesQuery.error != null ? describeError(sourcesQuery.error) : null
   const [updatedAt, setUpdatedAt] = useState<string | null>(null)
 
   useEffect(() => {
@@ -97,13 +109,13 @@ export function MonitorScreen() {
       )}
 
       {monitoring && (
-        <div className="wtable">
-          <div className="wtable__head wtable__head--subgraphs">
-            <span>Служба</span>
-            <span>Статус</span>
-            <span>Отклик</span>
-            <span>База</span>
-            <span>Работает</span>
+        <div className="wtable" role="table" aria-label="Службы шлюза">
+          <div className="wtable__head wtable__head--subgraphs" role="row">
+            <span role="columnheader">Служба</span>
+            <span role="columnheader">Статус</span>
+            <span role="columnheader">Отклик</span>
+            <span role="columnheader">База</span>
+            <span role="columnheader">Работает</span>
           </div>
           {monitoring.subgraphs.map((subgraph) => {
             const meta = SUBGRAPH_STATUS[subgraph.status] ?? {
@@ -111,17 +123,71 @@ export function MonitorScreen() {
               tone: 'muted',
             }
             return (
-              <div key={subgraph.name} className="wtable__row wtable__row--subgraphs">
-                <span className="wloc">{subgraphLabel(subgraph.name)}</span>
-                <span>
+              <div key={subgraph.name} className="wtable__row wtable__row--subgraphs" role="row">
+                <span className="wloc" role="cell">
+                  {subgraphLabel(subgraph.name)}
+                </span>
+                <span role="cell">
                   <span className={`badge badge--${meta.tone}`}>{meta.label}</span>
                 </span>
-                <span>{subgraph.latencyMs >= 0 ? `${subgraph.latencyMs} мс` : '—'}</span>
-                <span>{dbStatusLabel(subgraph.db)}</span>
-                <span>{formatUptime(subgraph.uptimeSec)}</span>
+                <span role="cell">
+                  {subgraph.latencyMs >= 0 ? `${subgraph.latencyMs} мс` : '—'}
+                </span>
+                <span role="cell">{dbStatusLabel(subgraph.db)}</span>
+                <span role="cell">{formatUptime(subgraph.uptimeSec)}</span>
               </div>
             )
           })}
+        </div>
+      )}
+
+      {(sources.length > 0 || sourcesFailure != null) && (
+        <>
+          <div className="wtable" role="table" aria-label="Источники данных">
+            <div className="wtable__head wtable__head--sources" role="row">
+              <span role="columnheader">Источник</span>
+              <span role="columnheader">Что даёт</span>
+              <span role="columnheader">Статус</span>
+              <span role="columnheader">Данные до</span>
+              <span role="columnheader">Обновлён</span>
+            </div>
+            {sources.map((source) => (
+              <div key={source.id} className="wtable__row wtable__row--sources" role="row">
+                <span className="monitor-src__name" role="cell">
+                  {source.name}
+                </span>
+                <span role="cell">{sourcePurposeLabel(source.id)}</span>
+                <span role="cell">
+                  <span className={`badge badge--${source.status.toLowerCase()}`}>
+                    {SOURCE_STATUS_LABELS[source.status] ?? 'нет данных'}
+                  </span>
+                </span>
+                <span role="cell">{formatDataUntil(source.dataUntil) ?? '—'}</span>
+                <span role="cell">{formatTimeAgo(source.lastRunAt) ?? '—'}</span>
+              </div>
+            ))}
+          </div>
+          <p className="panel__note">
+            Свежесть и статус сбора по всем 17 источникам. Что даёт каждый и его лицензия — в
+            разделе <a href="#about/sources">«Источники и лицензии»</a>.
+          </p>
+        </>
+      )}
+      {sourcesQuery.loading && sources.length === 0 && sourcesFailure == null && (
+        <OracleLoader text="Читаю источники…" />
+      )}
+      {sourcesFailure != null && (
+        <div className="errorbox">
+          <p className="state state--error" role="alert" title={sourcesFailure.detail}>
+            Источники не загрузились: {sourcesFailure.title}
+          </p>
+          <button
+            type="button"
+            className="btn btn--ghost bi-btn-sm"
+            onClick={() => void sourcesQuery.refetch()}
+          >
+            Повторить
+          </button>
         </div>
       )}
 
@@ -182,5 +248,7 @@ function formatUptime(seconds: number): string {
   if (seconds < 3600) {
     return `${Math.floor(seconds / 60)} мин`
   }
-  return `${Math.floor(seconds / 3600)} ч ${Math.floor((seconds % 3600) / 60)} мин`
+  const hours = Math.floor(seconds / 3600)
+  const minutes = Math.floor((seconds % 3600) / 60)
+  return minutes === 0 ? `${hours} ч` : `${hours} ч ${minutes} мин`
 }

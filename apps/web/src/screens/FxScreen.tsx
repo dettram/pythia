@@ -224,20 +224,22 @@ export function FxScreen({ initialSearch = '' }: { initialSearch?: string }) {
       )}
 
       {data && history.length > 0 && (
-        <div className="wtable">
-          <div className="wtable__head wtable__head--fx">
-            <span>День</span>
-            <span>Курс EUR → {currency}</span>
-            <span>За день</span>
+        <div className="wtable" role="table" aria-label="Курс по дням">
+          <div className="wtable__head wtable__head--fx" role="row">
+            <span role="columnheader">День</span>
+            <span role="columnheader">Курс EUR → {currency}</span>
+            <span role="columnheader">За день</span>
           </div>
           {history.map((entry, position) => {
             // Список идёт от свежих дат: сосед сверху — предыдущий рабочий день.
             const previous = history[position + 1]?.rate ?? null
             return (
-              <div key={entry.id} className="wtable__row wtable__row--fx">
-                <span className="wdate">{fxDayText(entry.date)}</span>
-                <span>{formatFraction(entry.rate, 4)}</span>
-                <span>{formatPercent(dayChangePct(previous, entry.rate))}</span>
+              <div key={entry.id} className="wtable__row wtable__row--fx" role="row">
+                <span className="wdate" role="cell">
+                  {fxDayText(entry.date)}
+                </span>
+                <span role="cell">{formatFraction(entry.rate, 4)}</span>
+                <span role="cell">{formatPercent(dayChangePct(previous, entry.rate))}</span>
               </div>
             )
           })}
@@ -254,15 +256,17 @@ export function FxScreen({ initialSearch = '' }: { initialSearch?: string }) {
               {formatCount(day.data.fxDay.total, ['валюта', 'валюты', 'валют'])} к евро
             </span>
           </div>
-          <div className="wtable">
-            <div className="wtable__head wtable__head--fxday">
-              <span>Валюта</span>
-              <span>Курс</span>
+          <div className="wtable" role="table" aria-label="Курсы валют на дату">
+            <div className="wtable__head wtable__head--fxday" role="row">
+              <span role="columnheader">Валюта</span>
+              <span role="columnheader">Курс</span>
             </div>
             {day.data.fxDay.items.map((entry) => (
-              <div key={entry.id} className="wtable__row wtable__row--fxday">
-                <span className="wloc">EUR → {entry.currency.code}</span>
-                <span>{formatFraction(entry.rate, 4)}</span>
+              <div key={entry.id} className="wtable__row wtable__row--fxday" role="row">
+                <span className="wloc" role="cell">
+                  EUR → {entry.currency.code}
+                </span>
+                <span role="cell">{formatFraction(entry.rate, 4)}</span>
               </div>
             ))}
           </div>

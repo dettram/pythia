@@ -12,24 +12,30 @@ describe('describeError: перегрузка шлюза', () => {
           '{"errors":[{"message":"Шлюз перегружен: слишком много одновременных запросов.","extensions":{"code":"OVERLOADED"}}]}',
       },
     }
-    expect(describeError(error).title).toBe('Шлюз перегружен. Повторите через несколько секунд.')
+    expect(describeError(error).title).toBe(
+      'Сейчас много запросов. Повторите через несколько секунд.',
+    )
   })
 
   it('429 — лимит запросов, та же категория', () => {
     const error = { statusCode: 429, message: 'Too Many Requests' }
-    expect(describeError(error).title).toBe('Шлюз перегружен. Повторите через несколько секунд.')
+    expect(describeError(error).title).toBe(
+      'Сейчас много запросов. Повторите через несколько секунд.',
+    )
   })
 
   it('графовые ошибки с extensions.code = OVERLOADED', () => {
     const error = {
       errors: [{ message: 'Шлюз перегружен', extensions: { code: 'OVERLOADED' } }],
     }
-    expect(describeError(error).title).toBe('Шлюз перегружен. Повторите через несколько секунд.')
+    expect(describeError(error).title).toBe(
+      'Сейчас много запросов. Повторите через несколько секунд.',
+    )
   })
 
   it('текст про лимит без кода статуса тоже узнаётся', () => {
     expect(describeError(new Error('rate limit exceeded')).title).toBe(
-      'Шлюз перегружен. Повторите через несколько секунд.',
+      'Сейчас много запросов. Повторите через несколько секунд.',
     )
   })
 })
@@ -44,14 +50,14 @@ describe('describeError: прежние категории не сломаны',
 
   it('проблема сети остаётся сетевой', () => {
     const described = describeError(new TypeError('Failed to fetch'))
-    expect(described.title).toBe('Оракул не отвечает. Проверьте, что шлюз запущен.')
+    expect(described.title).toBe('Оракул не отвечает. Проверьте соединение и повторите.')
   })
 
   it('сетевая ошибка без признаков перегрузки — сетевая категория', () => {
     const described = describeError({
       networkError: { statusCode: 500, message: 'Internal Server Error' },
     })
-    expect(described.title).toBe('Оракул не отвечает. Проверьте, что шлюз запущен.')
+    expect(described.title).toBe('Оракул не отвечает. Проверьте соединение и повторите.')
   })
 
   it('всё остальное — общий случай, деталь сохраняется для подсказки', () => {

@@ -23,13 +23,6 @@ export interface MetricCardProps {
 export function MetricCard({ label, value, unit, note }: MetricCardProps) {
   return (
     <div className="card">
-      <span className="card__main">
-        <span className="card__value">
-          {value}
-          {unit != null && <span className="card__unit"> {unit}</span>}
-        </span>
-        {note != null && <span className="card__note">{note}</span>}
-      </span>
       <span className="card__label">
         {typeof label === 'string' ? (
           label
@@ -38,6 +31,17 @@ export function MetricCard({ label, value, unit, note }: MetricCardProps) {
             <span>{label[0]}</span>
             <span>{label[1]}</span>
           </>
+        )}
+      </span>
+      <span className="card__main">
+        <span className="card__value">
+          {value}
+          {unit != null && <span className="card__unit"> {unit}</span>}
+        </span>
+        {note != null && (
+          <span className="card__note" title={typeof note === 'string' ? note : undefined}>
+            {note}
+          </span>
         )}
       </span>
     </div>

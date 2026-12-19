@@ -102,12 +102,13 @@ function toInsight(domain: (typeof INSIGHT_DOMAINS)[number], item: InsightItem):
  * двух наблюдений от одного источника, всего не больше шести. Сортировка
  * устойчива, поэтому при равной важности домены идут в порядке документа.
  */
-export function mergeInsights(data: InsightSets): Insight[] {
-  const tagged: Insight[] = INSIGHT_DOMAINS.flatMap((domain) => {
-    const field = `${domain}Insights` as keyof InsightSets
-    return (data[field] ?? []).map((item) => toInsight(domain, item))
-  })
-  tagged.sort((a, b) => b.significance - a.significance)
+/**
+ * Ограничить список: по убыванию важности, не больше двух наблюдений от
+ * одного источника, всего не больше шести. Сортировка устойчива, поэтому при
+ * равной важности домены идут в порядке документа. Тот же предел — у архива.
+ */
+export function limitInsights(insights: readonly Insight[]): Insight[] {
+  const tagged = [...insights].sort((a, b) => b.significance - a.significance)
   const taken = new Map<string, number>()
   const chosen: Insight[] = []
   for (const insight of tagged) {
@@ -122,4 +123,12 @@ export function mergeInsights(data: InsightSets): Insight[] {
     chosen.push(insight)
   }
   return chosen
+}
+
+export function mergeInsights(data: InsightSets): Insight[] {
+  const tagged: Insight[] = INSIGHT_DOMAINS.flatMap((domain) => {
+    const field = `${domain}Insights` as keyof InsightSets
+    return (data[field] ?? []).map((item) => toInsight(domain, item))
+  })
+  return limitInsights(tagged)
 }

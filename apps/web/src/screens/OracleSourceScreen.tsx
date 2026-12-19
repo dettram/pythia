@@ -59,7 +59,14 @@ export function OracleSourceScreen({ sourceId: sourceIdProp }: SourceScreenProps
         <h2 className="screen__title" id="oracle-source-title">
           {sourceTitleLabel(navId)}
         </h2>
-        <p className="screen__hint">{freshness ?? 'Сбор ещё не запускался'}</p>
+        <p className="screen__hint">
+          {freshness ??
+            (info.loading
+              ? 'Загружаю свежесть источника…'
+              : infoFailure != null
+                ? 'Свежесть источника недоступна'
+                : 'Сбор ещё не запускался')}
+        </p>
       </header>
 
       {failure && (
@@ -203,5 +210,6 @@ function briefDetail(detail: string): string | undefined {
   if (brief.length === 0) {
     return undefined
   }
-  return brief.length > 64 ? `${brief.slice(0, 63)}…` : brief
+  // Не режем пояснение: примечание карточки переносится, полный текст виден.
+  return brief
 }

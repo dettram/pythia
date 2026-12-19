@@ -140,7 +140,7 @@ export function describeError(error: unknown): DescribedError {
     OVERLOAD_MARKERS.some((marker) => haystack.includes(marker) || body.includes(marker))
   if (isOverload) {
     return {
-      title: 'Шлюз перегружен. Повторите через несколько секунд.',
+      title: 'Сейчас много запросов. Повторите через несколько секунд.',
       detail,
     }
   }
@@ -159,7 +159,7 @@ export function describeError(error: unknown): DescribedError {
     NETWORK_MARKERS.some((marker) => haystack.includes(marker))
   if (isNetwork) {
     return {
-      title: 'Оракул не отвечает. Проверьте, что шлюз запущен.',
+      title: 'Оракул не отвечает. Проверьте соединение и повторите.',
       detail,
     }
   }

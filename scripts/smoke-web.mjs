@@ -58,6 +58,10 @@ const SCREENS = [
   { hash: '#source/finance' },
   { hash: '#analytics' },
   { hash: '#monitor' },
+  { hash: '#welcome' },
+  { hash: '#about/sources' },
+  { hash: '#about/honesty' },
+  { hash: '#about/limits' },
 ]
 
 /** Вопрос на «Спросить»: от двух символов (MIN_QUESTION_LENGTH), есть в подсказках экрана. */
@@ -68,10 +72,10 @@ const QUESTION = 'Минск'
  * (describeError): перегрузка, сбой GraphQL, сеть, всё остальное.
  */
 const ERROR_TITLES = [
-  'Шлюз перегружен',
+  'Сейчас много запросов',
   'Запрос не выполнился',
   'Оракул не отвечает',
-  'Что-то пошло не так',
+  'Не удалось выполнить запрос',
 ]
 
 /** Состояния ошибки и пустоты на экране: параграф ошибки и знак пустого состояния. */
@@ -79,7 +83,7 @@ const STATE_SELECTOR = '.state--error, .oracle-empty'
 
 /** Содержимое экрана: строки списков, карточки, секции ответа, строки таблиц, трейсы. */
 const CONTENT_SELECTOR =
-  '.rows li, .cards .card, .ask__panel, .wtable__row, .runs-row, .traces li, .bi-widget, .bi-pulse__card'
+  '.rows li, .cards .card, .ask__panel, .wtable__row, .runs-row, .traces li, .bi-widget, .bi-pulse__card, .welcome .chip, .welcome__honesty .card, .about__text, .about-table tbody tr, .about__fact, .about__list li'
 
 /** Где искать Playwright на этой машине: явная переменная, затем каталог из PYTHIA_PLAYWRIGHT_DIR. */
 function resolvePlaywright() {

@@ -9,7 +9,7 @@ import {
   ARCHIVE_DAYS,
   type InsightLogEntry,
 } from '../graphql/trends'
-import { INSIGHT_DOMAINS, insightSourceLabel, type Insight } from '../insights'
+import { INSIGHT_DOMAINS, insightSourceLabel, limitInsights, type Insight } from '../insights'
 import { SOURCE_COUNT_FORMS } from '../labels'
 import { sourceHash } from '../nav'
 import './trends.css'
@@ -72,7 +72,9 @@ export function InsightsPanel({ insights }: { insights: Insight[] }) {
     return null
   }
 
-  const archive = archiveActive ? (data?.insightLog ?? []).map(toPanelInsight) : insights
+  const archive = limitInsights(
+    archiveActive ? (data?.insightLog ?? []).map(toPanelInsight) : insights,
+  )
 
   return (
     <section className="panel panel--flush insights" aria-label="Что заметил оракул">
@@ -95,14 +97,20 @@ export function InsightsPanel({ insights }: { insights: Insight[] }) {
           </button>
         ))}
       </div>
-      {archiveActive && loading && <p className="insights__empty">Читаю архив…</p>}
+      {archiveActive && loading && (
+        <p className="insights__empty" role="status">
+          Читаю архив…
+        </p>
+      )}
       {archiveFailure != null && (
         <p className="state state--error" role="alert" title={archiveFailure.detail}>
           {archiveFailure.title}
         </p>
       )}
       {archiveActive && !loading && archiveFailure == null && archive.length === 0 && (
-        <p className="insights__empty">В этот день наблюдений ещё не было</p>
+        <p className="insights__empty" role="status">
+          В этот день наблюдений ещё не было
+        </p>
       )}
       {archive.length > 0 && (
         <ul className="rows">

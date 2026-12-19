@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   MAX_INSIGHTS,
   MAX_INSIGHTS_PER_SOURCE,
+  limitInsights,
   mergeInsights,
+  type Insight,
   type InsightItem,
   type InsightSets,
 } from './insights'
@@ -114,5 +116,40 @@ describe('mergeInsights', () => {
 
   it('пустые наборы дают пустой список', () => {
     expect(mergeInsights(sets())).toEqual([])
+  })
+})
+
+describe('limitInsights', () => {
+  const insight = (domain: Insight['domain'], significance: number, key: string): Insight => ({
+    key,
+    domain,
+    sourceLabel: domain,
+    kind: 'fact',
+    kindLabel: 'факт',
+    kindTone: 'badge--muted',
+    title: key,
+    detail: '',
+    significance,
+    observedAt: null,
+    href: '#source/' + domain,
+  })
+
+  it('архив режется до шести строк и не больше двух от источника', () => {
+    const all: Insight[] = []
+    for (const domain of ['hn', 'weather', 'wiki', 'geo'] as const) {
+      all.push(
+        insight(domain, 0.9, `${domain}-1`),
+        insight(domain, 0.8, `${domain}-2`),
+        insight(domain, 0.7, `${domain}-3`),
+      )
+    }
+    const capped = limitInsights(all)
+    expect(capped).toHaveLength(MAX_INSIGHTS)
+    const perSource = new Map<string, number>()
+    for (const entry of capped) {
+      perSource.set(entry.domain, (perSource.get(entry.domain) ?? 0) + 1)
+    }
+    expect(Math.max(...perSource.values())).toBeLessThanOrEqual(MAX_INSIGHTS_PER_SOURCE)
+    expect(capped[0]?.key).toBe('hn-1')
   })
 })

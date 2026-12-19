@@ -1101,6 +1101,13 @@ img {
   font-size: 14px;
 }
 
+/* Ссылка в примечании («Мониторинг»): цель ≥ 32 px, строка не сдвигается. */
+.panel__note a {
+  display: inline-block;
+  padding: 8px 4px;
+  margin: -8px -1px;
+}
+
 /* ---------- Пилюли-статусы ---------- */
 
 .badge {

@@ -47,7 +47,8 @@ apps/server/src/
   db.ts               схема, реестр источников, журналы, «данные до»
   domains/
     common/           корневые типы GraphQL: Query, Mutation, Source
-    oracle/           движок Femida: catalog, decide, gates, engine, ask, selfcheck, train
+    oracle/           движок Femida: catalog, decide, gates, engine, ask, selfcheck, train,
+                      share (публичная ссылка/OG и рамка в адресе), mcp/mcp-cli (MCP-сервер по stdio)
     bi/               BI-контур: registry, connectors (CSV/SQLite/REST-кэш), compiler, engine, ask,
                       service, store (метабаза), dashboard, drill, sql-sandbox, rest, resolvers,
                       mcp/mcp-cli (MCP-сервер для агентов по stdio)
@@ -55,7 +56,8 @@ apps/server/src/
 apps/web/src/
   nav.ts              реестр источников для навигации
   ask.ts              реестр секций «Спросить»
-  screens/            пять разделов шапки (Обзор, Спросить, Аналитика, Источники, Мониторинг) и экраны источников
+  screens/            разделы шапки (Обзор, Спросить, Аналитика, Источники, Мониторинг),
+                      лендинг #welcome, страницы доверия #about/* и экраны источников
 packages/femida/src/  контракт движка: Frame, Period, MetricDescriptor
 tools/femida-sidecar/ необязательный сервис морфологии и векторов (Python)
 ```

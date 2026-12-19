@@ -16,7 +16,13 @@ afterEach(() => {
     store.close()
   }
   for (const dir of dirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true })
+    // На Windows свежий sqlite-файл в %TEMP% может быть кратко занят сканером:
+    // уборка временного каталога не должна ронять пройденный тест.
+    try {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 60 })
+    } catch {
+      // каталог остался в %TEMP% — ОС освободит его позже
+    }
   }
 })
 

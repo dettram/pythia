@@ -7,6 +7,7 @@ import { MetricCard } from '../components/MetricCard'
 import { OracleEmpty } from '../components/OracleEmpty'
 import { OracleLoader } from '../components/OracleLoader'
 import { TrendStrip } from '../components/TrendStrip'
+import { useOverflowX } from '../components/bi/useOverflowX'
 import { describeError } from '../errors'
 import { EXPORT_PAGE_LIMIT } from '../export'
 import { CARBON_CLEAN_QUERY, ENERGY_SCREEN_QUERY, type EnergyScreenData } from '../graphql/queries'
@@ -120,6 +121,7 @@ export function EnergyScreen() {
   // В узкой карточке главным числом служит показатель чистоты, время — примечанием.
   const cleanStamp = cleanSlot ? (cleanSlotText(cleanSlot.intervalFrom, now) ?? null) : null
   const cleanClock = cleanStamp?.split(', ')[1] ?? null
+  const table = useOverflowX<HTMLDivElement>(intervals.length > 0)
 
   return (
     <section className="screen">
@@ -271,7 +273,13 @@ export function EnergyScreen() {
       )}
 
       {data && intervals.length > 0 && (
-        <div className="wtable" role="table" aria-label="Углеродоёмкость по получасовым интервалам">
+        <div
+          ref={table.ref}
+          className="wtable"
+          role="table"
+          aria-label="Углеродоёмкость по получасовым интервалам"
+          tabIndex={table.overflows ? 0 : undefined}
+        >
           <div className="wtable__head wtable__head--carbon" role="row">
             <span role="columnheader">Начало (UTC)</span>
             <span role="columnheader">Прогноз</span>

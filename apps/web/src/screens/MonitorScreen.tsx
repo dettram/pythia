@@ -1,6 +1,7 @@
 import { useQuery } from '@apollo/client/react'
 import { useEffect, useState } from 'react'
 import { MetricCard } from '../components/MetricCard'
+import { useOverflowX } from '../components/bi/useOverflowX'
 import { OracleEmpty } from '../components/OracleEmpty'
 import { OracleLoader } from '../components/OracleLoader'
 import { describeError } from '../errors'
@@ -61,6 +62,9 @@ export function MonitorScreen() {
     return () => document.removeEventListener('visibilitychange', onVisibilityChange)
   }, [refetch])
 
+  // Таблицы на узком экране прокручиваются — с клавиатуры тоже (tabIndex при переполнении).
+  const servicesTable = useOverflowX<HTMLDivElement>(monitoring != null)
+  const sourcesTable = useOverflowX<HTMLDivElement>(sources.length > 0)
   const gateway = monitoring?.gateway
 
   return (
@@ -109,7 +113,13 @@ export function MonitorScreen() {
       )}
 
       {monitoring && (
-        <div className="wtable" role="table" aria-label="Службы шлюза">
+        <div
+          ref={servicesTable.ref}
+          className="wtable"
+          role="table"
+          aria-label="Службы шлюза"
+          tabIndex={servicesTable.overflows ? 0 : undefined}
+        >
           <div className="wtable__head wtable__head--subgraphs" role="row">
             <span role="columnheader">Служба</span>
             <span role="columnheader">Статус</span>
@@ -143,7 +153,13 @@ export function MonitorScreen() {
 
       {(sources.length > 0 || sourcesFailure != null) && (
         <>
-          <div className="wtable" role="table" aria-label="Источники данных">
+          <div
+            ref={sourcesTable.ref}
+            className="wtable"
+            role="table"
+            aria-label="Источники данных"
+            tabIndex={sourcesTable.overflows ? 0 : undefined}
+          >
             <div className="wtable__head wtable__head--sources" role="row">
               <span role="columnheader">Источник</span>
               <span role="columnheader">Что даёт</span>

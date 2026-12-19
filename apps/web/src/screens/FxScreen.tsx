@@ -7,6 +7,7 @@ import { MetricCard } from '../components/MetricCard'
 import { OracleEmpty } from '../components/OracleEmpty'
 import { OracleLoader } from '../components/OracleLoader'
 import { TrendStrip } from '../components/TrendStrip'
+import { useOverflowX } from '../components/bi/useOverflowX'
 import { describeError } from '../errors'
 import { EXPORT_PAGE_LIMIT } from '../export'
 import { FX_DAY_QUERY, FX_SCREEN_QUERY, type FxScreenData } from '../graphql/queries'
@@ -111,6 +112,8 @@ export function FxScreen({ initialSearch = '' }: { initialSearch?: string }) {
     variables: { date: latestDate ?? '' },
     skip: latestDate == null,
   })
+  const historyTable = useOverflowX<HTMLDivElement>(history.length > 0)
+  const dayTable = useOverflowX<HTMLDivElement>((day.data?.fxDay.items.length ?? 0) > 0)
 
   const pickCurrency = (code: string) => {
     setCurrency(code)
@@ -224,7 +227,13 @@ export function FxScreen({ initialSearch = '' }: { initialSearch?: string }) {
       )}
 
       {data && history.length > 0 && (
-        <div className="wtable" role="table" aria-label="Курс по дням">
+        <div
+          ref={historyTable.ref}
+          className="wtable"
+          role="table"
+          aria-label="Курс по дням"
+          tabIndex={historyTable.overflows ? 0 : undefined}
+        >
           <div className="wtable__head wtable__head--fx" role="row">
             <span role="columnheader">День</span>
             <span role="columnheader">Курс EUR → {currency}</span>
@@ -256,7 +265,13 @@ export function FxScreen({ initialSearch = '' }: { initialSearch?: string }) {
               {formatCount(day.data.fxDay.total, ['валюта', 'валюты', 'валют'])} к евро
             </span>
           </div>
-          <div className="wtable" role="table" aria-label="Курсы валют на дату">
+          <div
+            ref={dayTable.ref}
+            className="wtable"
+            role="table"
+            aria-label="Курсы валют на дату"
+            tabIndex={dayTable.overflows ? 0 : undefined}
+          >
             <div className="wtable__head wtable__head--fxday" role="row">
               <span role="columnheader">Валюта</span>
               <span role="columnheader">Курс</span>

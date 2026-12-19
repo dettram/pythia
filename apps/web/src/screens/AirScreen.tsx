@@ -7,6 +7,7 @@ import { MetricCard } from '../components/MetricCard'
 import { OracleEmpty } from '../components/OracleEmpty'
 import { OracleLoader } from '../components/OracleLoader'
 import { TrendStrip } from '../components/TrendStrip'
+import { useOverflowX } from '../components/bi/useOverflowX'
 import { describeError } from '../errors'
 import { EXPORT_PAGE_LIMIT } from '../export'
 import { AIR_SCREEN_QUERY, type AirScreenData } from '../graphql/queries'
@@ -108,6 +109,7 @@ export function AirScreen({ initialSearch = '' }: { initialSearch?: string }) {
   const total = data?.airObservations.total ?? 0
   const stats = data?.airStats
   const failure = error ? describeError(error) : null
+  const table = useOverflowX<HTMLDivElement>(observations.length > 0)
 
   return (
     <section className="screen">
@@ -224,7 +226,13 @@ export function AirScreen({ initialSearch = '' }: { initialSearch?: string }) {
       )}
 
       {data && observations.length > 0 && (
-        <div className="wtable" role="table" aria-label="Качество воздуха по часам">
+        <div
+          ref={table.ref}
+          className="wtable"
+          role="table"
+          aria-label="Качество воздуха по часам"
+          tabIndex={table.overflows ? 0 : undefined}
+        >
           <div className="wtable__head wtable__head--air" role="row">
             <span role="columnheader">Час (местное время)</span>
             <span className="wnum" role="columnheader">

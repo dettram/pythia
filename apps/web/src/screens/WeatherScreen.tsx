@@ -7,6 +7,7 @@ import { MetricCard } from '../components/MetricCard'
 import { OracleEmpty } from '../components/OracleEmpty'
 import { OracleLoader } from '../components/OracleLoader'
 import { TrendStrip } from '../components/TrendStrip'
+import { useOverflowX } from '../components/bi/useOverflowX'
 import { describeError } from '../errors'
 import { EXPORT_PAGE_LIMIT } from '../export'
 import { WEATHER_SCREEN_QUERY, type WeatherScreenData } from '../graphql/queries'
@@ -117,6 +118,7 @@ export function WeatherScreen() {
   const total = data?.weatherObservations.total ?? 0
   const stats = data?.weatherStats
   const failure = error ? describeError(error) : null
+  const table = useOverflowX<HTMLDivElement>(observations.length > 0)
 
   return (
     <section className="screen">
@@ -239,7 +241,13 @@ export function WeatherScreen() {
       )}
 
       {data && observations.length > 0 && (
-        <div className="wtable" role="table" aria-label="Погода по часам">
+        <div
+          ref={table.ref}
+          className="wtable"
+          role="table"
+          aria-label="Погода по часам"
+          tabIndex={table.overflows ? 0 : undefined}
+        >
           <div className="wtable__head" role="row">
             <span role="columnheader">Час (местное время)</span>
             <span className="wnum" role="columnheader">

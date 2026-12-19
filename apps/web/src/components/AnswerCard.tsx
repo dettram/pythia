@@ -1,5 +1,5 @@
 import { useLazyQuery, useMutation } from '@apollo/client/react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { describeError } from '../errors'
 import {
   ORACLE_ANSWER_QUERY,
@@ -12,6 +12,7 @@ import {
   type OracleAnswer,
   type OracleAsking,
   type OracleFrame,
+  type OracleFrameInput,
 } from '../graphql/oracle'
 import { shareUrl } from '../share'
 import { OracleLoader } from './OracleLoader'
@@ -34,12 +35,15 @@ export type AnswerState =
 export function AnswerCard({
   state,
   question,
+  initialFrame = null,
   onFramePicked,
   onRetry,
   onPickedAnswer,
 }: {
   state: AnswerState
   question?: string
+  /** Рамка выбранного чипа из адреса (#ask?q=…&frame=…): ответ считается сразу. */
+  initialFrame?: OracleFrameInput | null
   onFramePicked?: (frame: OracleFrame) => void
   onRetry?: () => void
   /** Ответ по выбранному чипу уточнения: «Спросить» показывает follow-up. */
@@ -76,6 +80,7 @@ export function AnswerCard({
     <AskingCard
       asking={state.asking}
       question={question}
+      initialFrame={initialFrame}
       onFramePicked={onFramePicked}
       onPickedAnswer={onPickedAnswer}
     />
@@ -92,24 +97,43 @@ type AskingView =
 function AskingCard({
   asking,
   question = '',
+  initialFrame = null,
   onFramePicked,
   onPickedAnswer,
 }: {
   asking: OracleAsking
   question?: string
+  initialFrame?: OracleFrameInput | null
   onFramePicked?: (frame: OracleFrame) => void
   onPickedAnswer?: (frame: OracleFrame) => void
 }) {
   const [understood, setUnderstood] = useState(asking.understood)
-  const [pickedFrame, setPickedFrame] = useState<OracleFrame | null>(null)
+  const [pickedFrame, setPickedFrame] = useState<OracleFrame | null>(initialFrame)
   const [pickAnswer, pickState] = useLazyQuery(ORACLE_ANSWER_QUERY)
+  const initialFrameRef = useRef<OracleFrameInput | null>(initialFrame)
+  const pickedByHandRef = useRef(false)
+
+  // Рамка из адреса (#ask?q=…&frame=…): считаем ответ сразу, без повтора уточнения.
+  useEffect(() => {
+    const frame = initialFrameRef.current
+    if (frame == null) {
+      return
+    }
+    initialFrameRef.current = null
+    setUnderstood([])
+    onFramePicked?.(frame)
+    void pickAnswer({ variables: { frame: frameToInput(frame) } })
+  }, [onFramePicked, pickAnswer])
 
   const picked = pickState.data?.oracleAnswer ?? null
   useEffect(() => {
     if (picked?.status === 'ANSWER' && pickedFrame != null) {
       onPickedAnswer?.(pickedFrame)
-      // Нажатый чип размонтирован — фокус переходит на карточку ответа.
-      document.getElementById('ask-answer')?.focus()
+      if (pickedByHandRef.current) {
+        pickedByHandRef.current = false
+        // Нажатый чип размонтирован — фокус переходит на карточку ответа.
+        document.getElementById('ask-answer')?.focus()
+      }
     }
   }, [picked, pickedFrame, onPickedAnswer])
   // Ответ по рамке чипа есть — варианты своё дело сделали, ряд убирается.
@@ -120,11 +144,12 @@ function AskingCard({
   const choose = (alternative: OracleAlternative) => {
     setUnderstood((current) => understoodAfterChip(current, alternative.axis, alternative.label))
     setPickedFrame(alternative.frame)
+    pickedByHandRef.current = true
     onFramePicked?.(alternative.frame)
     void pickAnswer({ variables: { frame: frameToInput(alternative.frame) } })
   }
 
-  if (pickState.loading && picked == null) {
+  if (picked == null && ((initialFrame != null && !pickState.called) || pickState.loading)) {
     return (
       <section className="answer" role="status">
         <OracleLoader />

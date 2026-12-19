@@ -1,5 +1,5 @@
 import { useQuery } from '@apollo/client/react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ASK_DEBOUNCE_MS,
   MIN_QUESTION_LENGTH,
@@ -19,10 +19,11 @@ import {
   ORACLE_EXAMPLES_QUERY,
   frameToInput,
   type OracleFrame,
+  type OracleFrameInput,
 } from '../graphql/oracle'
 import { takeAskQuestion } from '../graphql/oracle-source'
 import { parseHash } from '../nav'
-import { askHash } from '../share'
+import { askHash, decodeAskFrame } from '../share'
 import { SOURCE_COUNT_FORMS } from '../labels'
 import { formatCount, numberFormat } from '../format'
 
@@ -41,6 +42,18 @@ export function AskScreen() {
     return fromHash ?? stashed
   })
   const [question, setQuestion] = useState('')
+  // Выбранный чип уточнения: его рамка едет в адресе (#ask?q=…&frame=…) и
+  // переживает перезагрузку — ответ считается сразу, без повтора уточнения.
+  const [pickedFrame, setPickedFrameState] = useState<OracleFrameInput | null>(() =>
+    decodeAskFrame(parseHash(window.location.hash).params.get('frame')),
+  )
+  // Ref повторяет состояние для эффектов, которые не должны перезапускаться
+  // при смене выбранной рамки (уточнение исходного вопроса её не затирает).
+  const pickedFrameRef = useRef<OracleFrameInput | null>(pickedFrame)
+  const setPickedFrame = useCallback((frame: OracleFrameInput | null) => {
+    pickedFrameRef.current = frame
+    setPickedFrameState(frame)
+  }, [])
   const [pickedReady, setPickedReady] = useState(false)
   const answerFocusRef = useRef(false)
   // Последняя понятая рамка и та, что была прошлой на момент отправки вопроса.
@@ -54,7 +67,9 @@ export function AskScreen() {
       const trimmed = input.trim()
       if (trimmed.length >= MIN_QUESTION_LENGTH) {
         askedPreviousRef.current = lastFrameRef.current
-        setPickedReady(false)
+        if (pickedFrameRef.current == null) {
+          setPickedReady(false)
+        }
         setQuestion(trimmed)
       } else {
         lastFrameRef.current = null
@@ -66,13 +81,14 @@ export function AskScreen() {
     return () => clearTimeout(timer)
   }, [input])
 
-  // Адрес можно переслать: #ask?q=… открывает тот же вопрос и карточку.
+  // Адрес можно переслать: #ask?q=…&frame=… открывает тот же вопрос, карточку
+  // и выбранный вариант уточнения.
   useEffect(() => {
-    const target = askHash(input)
+    const target = askHash(input, pickedFrame)
     if (window.location.hash !== target) {
       window.history.replaceState(null, '', target)
     }
-  }, [input])
+  }, [input, pickedFrame])
 
   const ready = question.length >= MIN_QUESTION_LENGTH
   const { loading, error, data, refetch } = useQuery(ASK_ORACLE_QUERY, {
@@ -96,8 +112,9 @@ export function AskScreen() {
   const exampleGroups = examples.data?.oracleCatalog.examples ?? []
 
   // Ответ стал рамкой для следующего follow-up; отказ/уточнение её сбрасывают.
+  // Выбранная рамка (чип или адрес) важнее уточнения исходного вопроса.
   useEffect(() => {
-    if (asking.loading || asking.data == null) {
+    if (asking.loading || asking.data == null || pickedFrameRef.current != null) {
       return
     }
     const result = asking.data.oracleAsk
@@ -158,6 +175,7 @@ export function AskScreen() {
     ready && data != null && sections.length === 0 && !hasAnswerCard && !asking.loading
 
   const pickExample = (text: string): void => {
+    setPickedFrame(null)
     setInput(text)
   }
 
@@ -180,7 +198,10 @@ export function AskScreen() {
           aria-label="Вопрос оракулу"
           placeholder="Спросите оракула…"
           value={input}
-          onChange={(event) => setInput(event.target.value)}
+          onChange={(event) => {
+            setPickedFrame(null)
+            setInput(event.target.value)
+          }}
         />
       </label>
 
@@ -236,9 +257,11 @@ export function AskScreen() {
         key={question}
         state={answerState}
         question={question}
+        initialFrame={pickedFrame}
         onRetry={() => void asking.refetch()}
         onFramePicked={(frame) => {
           lastFrameRef.current = frame
+          setPickedFrame(frame)
         }}
         onPickedAnswer={() => setPickedReady(true)}
       />
@@ -254,6 +277,7 @@ export function AskScreen() {
                 className="chip"
                 onClick={() => {
                   answerFocusRef.current = true
+                  setPickedFrame(null)
                   setInput(text)
                 }}
               >

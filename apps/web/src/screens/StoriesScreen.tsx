@@ -114,7 +114,7 @@ export function StoriesScreen({ initialSearch = '' }: { initialSearch?: string }
   return (
     <section className="screen">
       <header className="screen__header">
-        <h2 className="screen__title">Лента Hacker News</h2>
+        <h1 className="screen__title">Лента Hacker News</h1>
         <p className="screen__hint">
           Ищите по заголовкам, задайте минимум очков и выберите сортировку.
         </p>

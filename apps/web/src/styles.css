@@ -1101,7 +1101,7 @@ img {
   padding: 0 10px;
   border-radius: 999px;
   background: var(--muted-soft);
-  color: var(--muted);
+  color: var(--text-soft);
   font: 500 12px/1 var(--font);
   white-space: nowrap;
 }
@@ -1131,13 +1131,13 @@ img {
 .badge--failed,
 .badge--danger {
   background: var(--danger-soft);
-  color: var(--danger);
+  color: color-mix(in srgb, var(--danger) 70%, var(--text-max));
 }
 
 .badge--never,
 .badge--muted {
   background: var(--muted-soft);
-  color: var(--muted);
+  color: var(--text-soft);
 }
 
 /* ---------- Что заметил оракул ---------- */
@@ -1739,7 +1739,8 @@ a.row__main:hover .row__title {
   border: 1px solid var(--hair);
   border-radius: 16px;
   box-shadow: var(--lift);
-  overflow: hidden;
+  /* Прокрутка, а не обрезка: на 721–800 px таблица шире контейнера, а медиазапрос ниже. */
+  overflow-x: auto;
 }
 
 .wtable__head,

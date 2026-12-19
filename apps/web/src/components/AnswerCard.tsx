@@ -108,6 +108,8 @@ function AskingCard({
   useEffect(() => {
     if (picked?.status === 'ANSWER' && pickedFrame != null) {
       onPickedAnswer?.(pickedFrame)
+      // Нажатый чип размонтирован — фокус переходит на карточку ответа.
+      document.getElementById('ask-answer')?.focus()
     }
   }, [picked, pickedFrame, onPickedAnswer])
   // Ответ по рамке чипа есть — варианты своё дело сделали, ряд убирается.
@@ -235,7 +237,7 @@ function AnswerSection({
 }) {
   const items = answer.items ?? []
   return (
-    <section className="answer" role="status">
+    <section className="answer" id="ask-answer" role="status" tabIndex={-1}>
       {understoodText != null && <p className="answer__understood">{understoodText}</p>}
       <p className="answer__label">{answer.label}</p>
       {items.length > 0 ? (
@@ -398,7 +400,7 @@ function ChipsRow({
   onChoose: (alternative: OracleAlternative) => void
 }) {
   return (
-    <div className="answer__chips">
+    <div className="answer__chips" role="group" aria-label="Варианты уточнения">
       <p className="answer__chips-hint">Варианты:</p>
       <div className="chips">
         {chips.map((alternative, index) => (

@@ -56,9 +56,9 @@ export function OracleSourceScreen({ sourceId: sourceIdProp }: SourceScreenProps
   return (
     <section className="screen oracle-source" aria-labelledby="oracle-source-title">
       <header className="screen__header">
-        <h2 className="screen__title" id="oracle-source-title">
+        <h1 className="screen__title" id="oracle-source-title">
           {sourceTitleLabel(navId)}
-        </h2>
+        </h1>
         <p className="screen__hint">
           {freshness ??
             (info.loading

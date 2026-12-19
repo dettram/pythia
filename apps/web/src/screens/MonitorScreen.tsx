@@ -66,7 +66,7 @@ export function MonitorScreen() {
   return (
     <section className="screen">
       <header className="screen__header">
-        <h2 className="screen__title">Мониторинг</h2>
+        <h1 className="screen__title">Мониторинг</h1>
         <p className="screen__hint">
           Шлюз, службы и запросы
           {updatedAt ? ` · обновлено ${updatedAt}` : ''}
@@ -229,6 +229,7 @@ export function MonitorScreen() {
                       }
                     >
                       {subgraphLabel(span.subgraph)} {formatFraction(span.durationMs, 0)} мс
+                      {span.error != null && <span className="vh">, ошибка: {span.error}</span>}
                     </span>
                   ))}
                 </span>

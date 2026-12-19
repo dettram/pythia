@@ -64,6 +64,7 @@ export function WelcomeScreen() {
     .sort()
     .at(-1)
   const healthFailure = healthQuery.error != null ? describeError(healthQuery.error) : null
+  const sourcesFailure = sourcesQuery.error != null ? describeError(sourcesQuery.error) : null
 
   const goAsk = (text: string): void => {
     window.location.hash = askHash(text)
@@ -104,7 +105,12 @@ export function WelcomeScreen() {
               aria-label="Вопрос оракулу"
               placeholder="Например: какая сейчас температура в Минске?"
               value={input}
-              onChange={(event) => setInput(event.target.value)}
+              onChange={(event) => {
+                setInput(event.target.value)
+                if (formError != null) {
+                  setFormError(null)
+                }
+              }}
               aria-invalid={formError != null}
               aria-describedby={formError != null ? 'welcome-form-error' : undefined}
             />
@@ -162,9 +168,18 @@ export function WelcomeScreen() {
           <OracleLoader text="Загружаю числа самопроверки…" />
         )}
         {healthFailure != null && (
-          <p className="state state--error" role="alert" title={healthFailure.detail}>
-            Числа самопроверки сейчас недоступны.
-          </p>
+          <div className="errorbox">
+            <p className="state state--error" role="alert" title={healthFailure.detail}>
+              Числа самопроверки сейчас недоступны.
+            </p>
+            <button
+              type="button"
+              className="btn btn--ghost"
+              onClick={() => void healthQuery.refetch()}
+            >
+              Повторить
+            </button>
+          </div>
         )}
         {health != null && health.checked ? (
           <>
@@ -220,12 +235,27 @@ export function WelcomeScreen() {
             Все источники и лицензии →
           </a>
         </div>
-        <p className="welcome__text">
-          {sources.length > 0
-            ? `${formatCount(sources.length, ['открытый источник', 'открытых источника', 'открытых источников'])}: погода, курсы, Википедия, землетрясения, энергетика, спорт и другие. У каждого — лицензия и ссылка на первоисточник.`
-            : 'Открытые источники: погода, курсы, Википедия, землетрясения, энергетика, спорт и другие. У каждого — лицензия и ссылка на первоисточник.'}
-          {latestRun != null && ` Последний сбор: ${formatDateTime(latestRun) ?? ''}.`}
-        </p>
+        {sourcesFailure != null ? (
+          <div className="errorbox">
+            <p className="state state--error" role="alert" title={sourcesFailure.detail}>
+              Список источников не загрузился: {sourcesFailure.title}
+            </p>
+            <button
+              type="button"
+              className="btn btn--ghost"
+              onClick={() => void sourcesQuery.refetch()}
+            >
+              Повторить
+            </button>
+          </div>
+        ) : (
+          <p className="welcome__text">
+            {sources.length > 0
+              ? `${formatCount(sources.length, ['открытый источник', 'открытых источника', 'открытых источников'])}: погода, курсы, Википедия, землетрясения, энергетика, спорт и другие. У каждого — лицензия и ссылка на первоисточник.`
+              : 'Открытые источники: погода, курсы, Википедия, землетрясения, энергетика, спорт и другие. У каждого — лицензия и ссылка на первоисточник.'}
+            {latestRun != null && ` Последний сбор: ${formatDateTime(latestRun) ?? ''}.`}
+          </p>
+        )}
         <p className="welcome__text">
           Если ответ неверный — нажмите «Ответ неверный» на карточке: сообщение уйдёт обезличенно, а
           вопрос попадёт в разбор.

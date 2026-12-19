@@ -112,7 +112,7 @@ export function AirScreen({ initialSearch = '' }: { initialSearch?: string }) {
   return (
     <section className="screen">
       <header className="screen__header">
-        <h2 className="screen__title">Воздух · качество по часам</h2>
+        <h1 className="screen__title">Воздух · качество по часам</h1>
         <p className="screen__hint">
           {stats
             ? `${formatCount(stats.observations, ['наблюдение', 'наблюдения', 'наблюдений'])} · 15 городов, с 2025 года`

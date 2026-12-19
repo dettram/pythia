@@ -120,7 +120,7 @@ export function FxScreen({ initialSearch = '' }: { initialSearch?: string }) {
   return (
     <section className="screen">
       <header className="screen__header">
-        <h2 className="screen__title">Курсы · ЕЦБ к евро</h2>
+        <h1 className="screen__title">Курсы · ЕЦБ к евро</h1>
         <p className="screen__hint">
           {latest
             ? `${currency} · последняя котировка ${fxDayText(latest.date)} · база — евро`

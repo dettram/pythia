@@ -145,11 +145,7 @@ function RunsRow({ run }: { run: SourceRunItem }) {
       <span className="runs-row__num" role="cell">
         {numberFormat.format(run.updated)}
       </span>
-      {run.error && (
-        <span className="runs-row__error" role="cell">
-          {run.error}
-        </span>
-      )}
+      {run.error && <span className="runs-row__error">{run.error}</span>}
     </li>
   )
 }

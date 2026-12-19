@@ -82,6 +82,10 @@
 }
 
 .welcome__more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 8px 0;
   color: var(--acc);
   font-size: 13.5px;
   font-weight: 500;
@@ -141,11 +145,22 @@
 }
 
 .about__back {
-  display: inline-block;
-  margin-bottom: 10px;
-  padding: 4px 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  margin-bottom: 6px;
+  padding: 8px 0;
   color: var(--muted);
   font-size: 13.5px;
+}
+
+/* Цели на новых страницах — 40 px (базовый чип 32 px остаётся для плотных рядов). */
+.welcome .chip,
+.about__tabs .chip {
+  height: auto;
+  min-height: 40px;
+  padding-block: 8px;
+  line-height: 1.25;
 }
 
 .about__back:hover {

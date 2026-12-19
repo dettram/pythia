@@ -53,9 +53,9 @@ export function AnalyticsScreen() {
   return (
     <section className="screen bi" aria-labelledby="analytics-title">
       <header className="screen__header">
-        <h2 className="screen__title" id="analytics-title">
+        <h1 className="screen__title" id="analytics-title">
           Аналитика
-        </h2>
+        </h1>
         <p className="screen__hint">Показатели, цели и причины отклонений.</p>
       </header>
 

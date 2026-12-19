@@ -138,7 +138,7 @@ export function GeoScreen({ initialSearch = '' }: { initialSearch?: string }) {
   return (
     <section className="screen">
       <header className="screen__header">
-        <h2 className="screen__title">Землетрясения · USGS</h2>
+        <h1 className="screen__title">Землетрясения · USGS</h1>
         <p
           className="screen__hint"
           title={stats?.maxMagPlaceLabel ?? stats?.maxMagPlace ?? undefined}

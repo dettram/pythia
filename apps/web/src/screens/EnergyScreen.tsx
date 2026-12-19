@@ -124,7 +124,7 @@ export function EnergyScreen() {
   return (
     <section className="screen">
       <header className="screen__header">
-        <h2 className="screen__title">Энергия · углеродоёмкость</h2>
+        <h1 className="screen__title">Энергия · углеродоёмкость</h1>
         <p className="screen__hint">
           {stats
             ? `${formatCount(stats.intervals, ['интервал', 'интервала', 'интервалов'])} за 7 дней · Национальная энергосеть Великобритании · гCO₂/кВт·ч`

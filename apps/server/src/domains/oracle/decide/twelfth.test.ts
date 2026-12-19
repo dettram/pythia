@@ -41,6 +41,14 @@ describe('12.A1 ВВП на жителя и население', () => {
       ),
     ).toBe(true)
   })
+
+  it('«курс доллара в Минске» — место не путается с валютой в причине отказа', () => {
+    const gate = passGates(decide('курс доллара в Минске'))
+    expect(gate.outcome).toBe('refuse')
+    expect(gate.reason).toContain('Минск')
+    expect(gate.reason).toContain('единый курс')
+    expect(gate.reason).not.toContain('валюты нет')
+  })
 })
 
 describe('12.A2 цены на свет — цена электричества', () => {

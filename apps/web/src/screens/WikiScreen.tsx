@@ -102,7 +102,7 @@ export function WikiScreen({ initialSearch = '' }: { initialSearch?: string }) {
   return (
     <section className="screen">
       <header className="screen__header">
-        <h2 className="screen__title">Википедия · просмотры</h2>
+        <h1 className="screen__title">Википедия · просмотры</h1>
         <p className="screen__hint">
           {project == null
             ? 'все проекты'

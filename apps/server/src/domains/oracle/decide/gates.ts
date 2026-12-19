@@ -880,6 +880,19 @@ export function passGates(decided: Decided): GateResult {
       }
     }
     if (decided.evidenceLevel === 1 && descriptor.entityKind != null) {
+      // «Курс доллара в Минске / Беларуси»: место — не валюта; курсы ЕЦБ едины.
+      if (descriptor.id === 'fx.rate' && unconsumed !== 'currency') {
+        const area = unconsumed === 'location' ? 'города' : 'страны'
+        const place = unconsumed === 'location' ? 'город' : 'страна'
+        return {
+          outcome: 'refuse',
+          frame: null,
+          reason: `«${entity}» — ${place}, а курс валюты от ${area} не зависит: ЕЦБ публикует единый курс к евро. Назовите валюту — например, «какой курс доллара к евро?»`,
+          known: knownEntityValues('currency'),
+          alternatives: [],
+          understood,
+        }
+      }
       // Девятый круг: известные города (Рига, Москва) — не «неизвестная
       // экономика»; причина называет предмет честно.
       const kindPhrase =

@@ -186,10 +186,15 @@ export function ExportButton<TRow>({
         ref={buttonRef}
         className="btn btn--ghost"
         type="button"
-        disabled={busy}
+        aria-disabled={busy}
         aria-haspopup="menu"
         aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          // Не disabled: после выбора формата фокус возвращается на кнопку и не теряется.
+          if (!busy) {
+            setOpen((value) => !value)
+          }
+        }}
       >
         {busy ? 'Готовлю…' : 'Выгрузить'}
       </button>

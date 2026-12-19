@@ -42,6 +42,7 @@ export function AskScreen() {
   })
   const [question, setQuestion] = useState('')
   const [pickedReady, setPickedReady] = useState(false)
+  const answerFocusRef = useRef(false)
   // Последняя понятая рамка и та, что была прошлой на момент отправки вопроса.
   // Ref не вызывает повторный запрос, когда ответ пришёл.
   const lastFrameRef = useRef<OracleFrame | null>(null)
@@ -137,6 +138,13 @@ export function AskScreen() {
 
   const answerReady =
     asking.data?.oracleAsk.outcome === 'ANSWER' && asking.data.oracleAsk.frame != null
+  // После клика по чипу follow-up нажатая кнопка исчезает — фокус на карточку ответа.
+  useEffect(() => {
+    if (answerReady && answerFocusRef.current) {
+      answerFocusRef.current = false
+      document.getElementById('ask-answer')?.focus()
+    }
+  }, [answerReady, question])
   // Пустое состояние поиска — когда карточки нет и секции пусты.
   const asked = asking.data?.oracleAsk ?? null
   // Карточка есть только у ответа с числом, уточнения и отказа; NONE и ANSWER
@@ -156,9 +164,9 @@ export function AskScreen() {
   return (
     <section className="screen ask" aria-labelledby="ask-title">
       <header className="ask__header">
-        <h2 className="screen__title" id="ask-title">
+        <h1 className="screen__title" id="ask-title">
           Спросить оракула
-        </h2>
+        </h1>
         <p className="screen__hint">
           Много источников — один ответ: вопрос уходит во все источники одним GraphQL-запросом
         </p>
@@ -240,7 +248,15 @@ export function AskScreen() {
           <p className="ask__followups-hint">Можно уточнить:</p>
           <div className="chips">
             {FOLLOW_UPS.map((text) => (
-              <button key={text} type="button" className="chip" onClick={() => setInput(text)}>
+              <button
+                key={text}
+                type="button"
+                className="chip"
+                onClick={() => {
+                  answerFocusRef.current = true
+                  setInput(text)
+                }}
+              >
                 {text}
               </button>
             ))}

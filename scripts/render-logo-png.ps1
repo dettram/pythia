@@ -63,8 +63,11 @@ Render 'pythia-app-icon.svg' '.icon-720.png' 720
 Render 'pythia-app-icon.svg' '.icon-256.png' 256
 Shrink '.icon-720.png' 'apple-touch-icon.png' 180
 Shrink '.icon-256.png' 'favicon-64.png' 64
+Shrink '.icon-720.png' 'pythia-app-icon-192.png' 192
 
 Remove-Item $tmpDir -Recurse -Force
 Remove-Item (Join-Path $logoDir '.icon-*.png')
 Copy-Item (Join-Path $logoDir 'favicon-64.png') (Join-Path $webDir 'favicon-64.png') -Force
 Copy-Item (Join-Path $logoDir 'apple-touch-icon.png') (Join-Path $webDir 'apple-touch-icon.png') -Force
+Copy-Item (Join-Path $logoDir 'pythia-app-icon.png') (Join-Path $webDir 'pythia-app-icon-512.png') -Force
+Copy-Item (Join-Path $logoDir 'pythia-app-icon-192.png') (Join-Path $webDir 'pythia-app-icon-192.png') -Force

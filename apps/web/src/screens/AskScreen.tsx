@@ -18,6 +18,7 @@ import {
   ORACLE_ASK_QUERY,
   ORACLE_EXAMPLES_QUERY,
   frameToInput,
+  type OracleAsking,
   type OracleFrame,
   type OracleFrameInput,
 } from '../graphql/oracle'
@@ -28,6 +29,17 @@ import { SOURCE_COUNT_FORMS } from '../labels'
 import { formatCount, numberFormat } from '../format'
 
 const FOLLOW_UPS = ['а за месяц?', 'а вчера?', 'а в среднем?']
+
+/** Пустая основа карточки, когда ответ считается сразу по рамке из адреса. */
+const FRAMED_ASKING: OracleAsking = {
+  outcome: 'NONE',
+  understood: [],
+  answer: null,
+  reason: null,
+  known: [],
+  alternatives: [],
+  frame: null,
+}
 
 /** Один вопрос — один ответ оракула и поиск по подстроке во всех источниках. */
 export function AskScreen() {
@@ -44,9 +56,10 @@ export function AskScreen() {
   const [question, setQuestion] = useState('')
   // Выбранный чип уточнения: его рамка едет в адресе (#ask?q=…&frame=…) и
   // переживает перезагрузку — ответ считается сразу, без повтора уточнения.
-  const [pickedFrame, setPickedFrameState] = useState<OracleFrameInput | null>(() =>
+  const [urlFrame] = useState<OracleFrameInput | null>(() =>
     decodeAskFrame(parseHash(window.location.hash).params.get('frame')),
   )
+  const [pickedFrame, setPickedFrameState] = useState<OracleFrameInput | null>(urlFrame)
   // Ref повторяет состояние для эффектов, которые не должны перезапускаться
   // при смене выбранной рамки (уточнение исходного вопроса её не затирает).
   const pickedFrameRef = useRef<OracleFrameInput | null>(pickedFrame)
@@ -97,6 +110,13 @@ export function AskScreen() {
   })
 
   const previousFrame = askedPreviousRef.current
+  // Рамка из адреса: ответ oracleAnswer(frame) идёт сразу, без oracleAsk —
+  // медленный или упавший решатель не должен блокировать готовый ответ.
+  const framedFromUrl = urlFrame != null && pickedFrame === urlFrame
+  const awaitingNewQuestion = urlFrame != null && input.trim() !== question
+  // Пока после рамки из адреса ждём новый вопрос (пауза ввода), старую
+  // карточку не прячем — она сменится загрузкой, когда вопрос обновится.
+  const framedState = framedFromUrl || (urlFrame != null && awaitingNewQuestion)
   // Вопрос живой речи уходит решателю на сервере: исход, «Понято», ответ и
   // варианты уточнения приходят одним запросом, карточка стоит над секциями
   // поиска и не мешает им. Прошлая рамка позволяет чистые follow-up вопросы.
@@ -105,7 +125,7 @@ export function AskScreen() {
       question,
       previousFrame: previousFrame == null ? null : frameToInput(previousFrame),
     },
-    skip: !ready,
+    skip: !ready || framedFromUrl || awaitingNewQuestion,
   })
 
   const examples = useQuery(ORACLE_EXAMPLES_QUERY)
@@ -144,7 +164,9 @@ export function AskScreen() {
   // карточки нет.
   let answerState: AnswerState = { kind: 'idle' }
   if (ready) {
-    if (asking.error != null) {
+    if (framedState) {
+      answerState = { kind: 'asking', asking: FRAMED_ASKING }
+    } else if (asking.error != null) {
       answerState = { kind: 'error', error: asking.error }
     } else if (asking.loading && asking.data == null) {
       answerState = { kind: 'loading' }
@@ -167,10 +189,11 @@ export function AskScreen() {
   // Карточка есть только у ответа с числом, уточнения и отказа; NONE и ANSWER
   // без значения карточки не дают — тогда пустой поиск не должен оставлять экран пустым.
   const hasAnswerCard =
-    asked != null &&
-    ((asked.outcome === 'ANSWER' && asked.answer != null) ||
-      asked.outcome === 'CLARIFY' ||
-      asked.outcome === 'REFUSE')
+    framedState ||
+    (asked != null &&
+      ((asked.outcome === 'ANSWER' && asked.answer != null) ||
+        asked.outcome === 'CLARIFY' ||
+        asked.outcome === 'REFUSE'))
   const nothingFound =
     ready && data != null && sections.length === 0 && !hasAnswerCard && !asking.loading
 
@@ -197,6 +220,7 @@ export function AskScreen() {
           type="search"
           aria-label="Вопрос оракулу"
           placeholder="Спросите оракула…"
+          maxLength={1000}
           value={input}
           onChange={(event) => {
             setPickedFrame(null)

@@ -64,7 +64,7 @@ export function MonitorScreen() {
 
   // Таблицы на узком экране прокручиваются — с клавиатуры тоже (tabIndex при переполнении).
   const servicesTable = useOverflowX<HTMLDivElement>(monitoring != null)
-  const sourcesTable = useOverflowX<HTMLDivElement>(sources.length > 0)
+  const sourcesTable = useOverflowX<HTMLDivElement>(sources.length > 0 || sourcesFailure != null)
   const gateway = monitoring?.gateway
 
   return (

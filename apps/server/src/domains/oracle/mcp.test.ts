@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  ORACLE_MCP_MAX_LINE,
   ORACLE_MCP_PROTOCOL_VERSION,
   ORACLE_MCP_SERVER_INFO,
   ORACLE_MCP_TOOLS,
@@ -105,6 +106,9 @@ describe('MCP оракула: протокол и список инструме�
     expect(noTool.error?.code).toBe(-32602)
     const badJson = await handleOracleMcpLine('{не json')
     expect(badJson?.error?.code).toBe(-32700)
+    const tooLong = await handleOracleMcpLine('x'.repeat(ORACLE_MCP_MAX_LINE + 1))
+    expect(tooLong?.error?.code).toBe(-32600)
+    expect(tooLong?.error?.message).toContain('длиннее')
   })
 })
 
@@ -168,7 +172,34 @@ describe('MCP оракула: инструменты', () => {
       frame: { metric: 'weather.temperature', aggregate: 'LAST', period: { kind: 'NO_SUCH' } },
     })
     expect(badPeriod.isError).toBe(true)
-    expect(badPeriod.text).toContain('некорректно')
+    expect(badPeriod.text).toContain('period.kind')
+  })
+
+  it('oracle_answer: отклоняет подмену вида периода, действия, режима и сущностей', async () => {
+    const validFrame = {
+      metric: 'weather.temperature',
+      aggregate: 'LAST',
+      period: { kind: 'NOW' },
+      entities: { location: ['minsk'] },
+      mode: 'VALUE',
+      direction: null,
+    }
+    const cases: Array<[string, Record<string, unknown>, string]> = [
+      ['constructor', { ...validFrame, period: { kind: 'constructor' } }, 'period.kind'],
+      ['toString', { ...validFrame, period: { kind: 'toString' } }, 'period.kind'],
+      ['unknown aggregate', { ...validFrame, aggregate: 'DROP TABLE' }, 'aggregate'],
+      ['unknown mode', { ...validFrame, mode: 'SQL' }, 'mode'],
+      ['string entities', { ...validFrame, entities: { location: 'minsk' } }, 'entities.location'],
+      ['scalar entity', { ...validFrame, entities: { location: [42] } }, 'entities.location'],
+      ['unknown entity kind', { ...validFrame, entities: { moon: ['minsk'] } }, 'moon'],
+      ['unknown frame key', { ...validFrame, sql: 'SELECT 1' }, 'frame.sql'],
+      ['direction typo', { ...validFrame, direction: 'SIDEWAYS' }, 'direction'],
+    ]
+    for (const [label, frame, fragment] of cases) {
+      const result = await callTool('oracle_answer', { frame })
+      expect(result.isError, label).toBe(true)
+      expect(result.text, label).toContain(fragment)
+    }
   })
 
   it('oracle_answer: пересчёт по структурной рамке даёт значение и пояснение', async () => {

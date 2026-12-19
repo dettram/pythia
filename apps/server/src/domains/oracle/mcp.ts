@@ -12,7 +12,50 @@ import { frameFromInput, type FrameInput } from './resolvers.js'
 
 export const ORACLE_MCP_PROTOCOL_VERSION = '2025-06-18'
 export const ORACLE_MCP_SERVER_INFO = { name: 'pythia-oracle', version: '0.1.1' } as const
+/** Предел длины одной строки JSON-RPC (защита stdio-сервера от гигантских сообщений). */
+export const ORACLE_MCP_MAX_LINE = 64 * 1024
 const SUPPORTED_PROTOCOL_VERSIONS = new Set(['2025-06-18', '2025-03-26', '2024-11-05'])
+
+const FRAME_KEYS = ['metric', 'aggregate', 'period', 'entities', 'mode', 'direction'] as const
+const FRAME_PERIOD_KEYS = ['kind', 'days', 'year', 'month', 'weekday'] as const
+const FRAME_PERIOD_KINDS = new Set([
+  'NOW',
+  'TODAY',
+  'YESTERDAY',
+  'TOMORROW',
+  'DAY_AFTER_TOMORROW',
+  'LAST_DAYS',
+  'NEXT_DAYS',
+  'WEEKDAY',
+  'WEEKEND',
+  'MONTH',
+  'YEAR',
+])
+const FRAME_AGGREGATES = new Set([
+  'LAST',
+  'AVG',
+  'MAX',
+  'MIN',
+  'COUNT',
+  'SUM',
+  'TOP',
+  'CHANGE',
+  'VS_NORMAL',
+  'BEST_TIME',
+  'COMPARE',
+])
+const FRAME_MODES = new Set(['VALUE', 'RANK', 'COMPARE'])
+const FRAME_ENTITY_KINDS = [
+  'location',
+  'currency',
+  'country',
+  'economy',
+  'fuel',
+  'project',
+  'topic',
+  'team',
+] as const
+const FRAME_NUMBER_KEYS = ['days', 'year', 'month', 'weekday'] as const
 
 export interface OracleMcpToolDefinition {
   name: string
@@ -145,14 +188,68 @@ function parseFrame(raw: unknown, field: string): FrameInput {
   if (!isRecord(raw)) {
     throw new OracleMcpInputError(`Поле «${field}» должно быть объектом рамки`)
   }
+  rejectUnknownKeys(raw, FRAME_KEYS, field)
   if (!isRecord(raw.period)) {
     throw new OracleMcpInputError(`Поле «${field}.period» должно быть объектом периода`)
   }
-  if (typeof raw.metric !== 'string' || raw.metric.trim().length === 0) {
-    throw new OracleMcpInputError(`Поле «${field}.metric» должно быть непустой строкой`)
+  rejectUnknownKeys(raw.period, FRAME_PERIOD_KEYS, `${field}.period`)
+  if (typeof raw.metric !== 'string' || raw.metric.trim().length === 0 || raw.metric.length > 80) {
+    throw new OracleMcpInputError(
+      `Поле «${field}.metric» должно быть непустой строкой до 80 символов`,
+    )
   }
-  if (typeof raw.aggregate !== 'string' || raw.aggregate.trim().length === 0) {
-    throw new OracleMcpInputError(`Поле «${field}.aggregate» должно быть непустой строкой`)
+  if (typeof raw.aggregate !== 'string' || !FRAME_AGGREGATES.has(raw.aggregate)) {
+    throw new OracleMcpInputError(
+      `Поле «${field}.aggregate» должно быть действием из oracle_catalog (LAST, AVG, …)`,
+    )
+  }
+  if (raw.mode != null && (typeof raw.mode !== 'string' || !FRAME_MODES.has(raw.mode))) {
+    throw new OracleMcpInputError(`Поле «${field}.mode» должно быть VALUE, RANK или COMPARE`)
+  }
+  if (
+    raw.direction != null &&
+    (typeof raw.direction !== 'string' || !['UP', 'DOWN'].includes(raw.direction))
+  ) {
+    throw new OracleMcpInputError(`Поле «${field}.direction» должно быть UP, DOWN или null`)
+  }
+  if (typeof raw.period.kind !== 'string' || !FRAME_PERIOD_KINDS.has(raw.period.kind)) {
+    throw new OracleMcpInputError(
+      `Поле «${field}.period.kind» должно быть видом периода (NOW, TODAY, LAST_DAYS, …)`,
+    )
+  }
+  for (const key of FRAME_NUMBER_KEYS) {
+    const value = raw.period[key]
+    if (value != null && (typeof value !== 'number' || !Number.isInteger(value))) {
+      throw new OracleMcpInputError(
+        `Поле «${field}.period.${key}» должно быть целым числом или null`,
+      )
+    }
+  }
+  if (raw.entities != null) {
+    if (!isRecord(raw.entities)) {
+      throw new OracleMcpInputError(`Поле «${field}.entities» должно быть объектом видов сущностей`)
+    }
+    rejectUnknownKeys(raw.entities, FRAME_ENTITY_KINDS, `${field}.entities`)
+    for (const kind of FRAME_ENTITY_KINDS) {
+      const values = raw.entities[kind]
+      if (values == null) {
+        continue
+      }
+      if (!Array.isArray(values) || values.length > 50) {
+        throw new OracleMcpInputError(
+          `Поле «${field}.entities.${kind}» должно быть списком до 50 значений`,
+        )
+      }
+      if (
+        values.some(
+          (entry) => typeof entry !== 'string' || entry.trim().length === 0 || entry.length > 120,
+        )
+      ) {
+        throw new OracleMcpInputError(
+          `Поле «${field}.entities.${kind}» должно содержать непустые строки до 120 символов`,
+        )
+      }
+    }
   }
   return raw as unknown as FrameInput
 }
@@ -317,6 +414,9 @@ export async function handleOracleMcpMessage(
 
 /** Удобная обёртка для stdio-строки: ошибка JSON даёт JSON-RPC -32700. */
 export async function handleOracleMcpLine(line: string): Promise<OracleJsonRpcResponse | null> {
+  if (line.length > ORACLE_MCP_MAX_LINE) {
+    return rpcError(null, -32600, `Строка запроса длиннее ${ORACLE_MCP_MAX_LINE} символов`)
+  }
   let parsed: unknown
   try {
     parsed = JSON.parse(line) as unknown

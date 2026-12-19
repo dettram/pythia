@@ -57,7 +57,11 @@ const ENTITY_KINDS: ReadonlyArray<keyof NonNullable<Frame['entities']>> = [
 
 /** Рамка из GraphQL-входа: перечисления → строковые идентификаторы движка. */
 export function frameFromInput(input: FrameInput): Frame {
-  const kind = PERIOD_KINDS[input.period.kind]
+  // Только собственные ключи: «constructor»/«toString» не должны находить
+  // одноимённые свойства прототипа и проходить как вид периода.
+  const kind = Object.prototype.hasOwnProperty.call(PERIOD_KINDS, input.period.kind)
+    ? PERIOD_KINDS[input.period.kind]
+    : undefined
   if (kind == null) {
     throw new Error(`Неизвестный вид периода: ${input.period.kind}`)
   }

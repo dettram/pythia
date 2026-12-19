@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { getDb, getOracleFeedback } from '../../db.js'
 import { askResolvers } from './ask-resolvers.js'
+import { frameFromInput } from './resolvers.js'
 
 const previous = {
   metric: 'weather.temperature',
@@ -54,5 +55,20 @@ describe('резолверы «Спросить»', () => {
       ok: false,
       id: 0,
     })
+  })
+
+  it('frameFromInput не принимает свойства прототипа за вид периода', () => {
+    for (const kind of ['constructor', 'toString', '__proto__']) {
+      expect(() =>
+        frameFromInput({
+          metric: 'weather.temperature',
+          aggregate: 'LAST',
+          period: { kind },
+          entities: { location: ['minsk'] },
+          mode: 'VALUE',
+          direction: null,
+        }),
+      ).toThrow('Неизвестный вид периода')
+    }
   })
 })

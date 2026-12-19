@@ -63,7 +63,8 @@ describe('ссылка на ответ и OG-карточка', () => {
   it('вопрос из query: обрезка и отказ на пустой', () => {
     expect(shareQuestion('  какая погода?  ')).toBe('какая погода?')
     expect(shareQuestion('')).toBeNull()
-    expect(shareQuestion('x'.repeat(500))?.length).toBe(300)
+    expect(shareQuestion('x'.repeat(500))?.length).toBe(500)
+    expect(shareQuestion('x'.repeat(1200))?.length).toBe(1000)
   })
 
   it('модель ответа: число, единица и пояснение', () => {

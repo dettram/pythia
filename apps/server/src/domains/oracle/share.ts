@@ -20,7 +20,7 @@ export interface ShareCardModel {
   isAnswer: boolean
 }
 
-const MAX_QUESTION = 300
+const MAX_QUESTION = 1000
 
 export function shareQuestion(raw: unknown): string | null {
   const value = Array.isArray(raw) ? raw[0] : raw

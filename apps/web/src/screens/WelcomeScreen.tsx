@@ -104,6 +104,7 @@ export function WelcomeScreen() {
               type="search"
               aria-label="Вопрос оракулу"
               placeholder="Например: какая сейчас температура в Минске?"
+              maxLength={1000}
               value={input}
               onChange={(event) => {
                 setInput(event.target.value)
